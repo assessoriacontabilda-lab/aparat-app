@@ -1,4 +1,5 @@
-/* APARAT limpeza-app.js v1 (04/12/2026)
+/* APARAT limpeza-app.js v2 (05/12/2026) - v2: relatorio-cliente.js tambem le as guias sem o filtro (relatorio anual do cliente)
+   v1 (04/12/2026)
    Pedido do Daniel: "limpa a aba de comunicacao (Urgencias, Informativos, Solicitacoes) e as guias
    dos clientes, ta aparecendo tudo embolado para eles". Escolha dele: ARQUIVAR (nao apagar).
 
@@ -55,7 +56,7 @@
   function escondida(o){ return oculto(o) || autoArquivada(o); }
   var mostrarArqGuias=false;
   /* quem le guias para CALCULO (controle MEI, faturamento) continua vendo tudo */
-  function chamadaDeCalculo(){ try{ return /mei-controle|fat-auto|fat-mei|fat-grafico|pseg-/.test(new Error().stack||''); }catch(e){ return false; } }
+  function chamadaDeCalculo(){ try{ return /mei-controle|fat-auto|fat-mei|fat-grafico|pseg-|relatorio-cliente/.test(new Error().stack||''); }catch(e){ return false; } }
   function filtrarCliente(){ return !semFiltro && (!ehAdmin() || vendoComo()); }
   function num(v){ v=(''+(v==null?'':v)).replace(/[^0-9,.-]/g,''); if(v.indexOf(',')>-1) v=v.replace(/\./g,'').replace(',','.'); return parseFloat(v)||0; }
   function money(n){ return 'R$ '+(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
