@@ -19,11 +19,13 @@
   var MAB=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   function norm(s){ return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
   function num(s){
-    var t=String(s||'').replace(/\s+/g,'');
-    if(!/^-?(R\$)?-?\(?[\d\.]*\d,\d{2}\)?[CD-]?$/.test(t)) return null;
-    var neg=/-|\(|D$/.test(t);
-    var v=parseFloat(t.replace(/[^\d,]/g,'').replace(',','.'));
-    if(isNaN(v)) return null; return neg?-v:v;
+    var t=String(s||'').replace(/\s+/g,'').replace(/R\$/gi,'');
+    var m=t.match(/^([+-])?(\()?([+-])?(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(\))?(?:\(([+-])\)|([CDcd])|([+-]))?$/);
+    if(!m) return null;
+    var v=parseFloat(m[4].replace(/\./g,'')+'.'+m[5]); if(isNaN(v)) return null;
+    var neg = m[1]==='-' || m[3]==='-' || m[7]==='-' || /d/i.test(m[8]||'') || m[9]==='-' || (m[2] && m[6] && !m[1] && !m[3] && !m[7] && !m[8] && !m[9]);
+    var sinal = (m[1]||m[3]||m[7]||m[8]||m[9]||(m[2]&&m[6])) ? 1 : 0;
+    return {v:neg?-v:v, sinal:sinal};
   }
   function r2(v){ return Math.round((Number(v)||0)*100)/100; }
   var DATA=/^(\d{2})\/(\d{2})\/(\d{4})$/;
@@ -41,72 +43,118 @@
     if(v>0 && /EMPREST|CAPITAL DE GIRO|CREDITO PESSOAL|FINANCIAMENTO|ANTECIPACAO DE RECEB|PRONAMPE|LIMITE CHEQUE/.test(m)) return 'emprest';
     return v>0 ? 'receita' : 'saida';
   }
-  function classe(memo, v){ try{ if(typeof window!=='undefined' && window.__EXTRES__ && __EXTRES__.classe) return __EXTRES__.classe(memo, v); }catch(e){} return classeLocal(memo, v); }
+  function classe(memo, v){
+    var mm=norm(memo);
+    if(/^SALDO\b|\bSALDO DO DIA\b|\bSALDO ANTERIOR\b|\bSALDO FINAL\b|\bSALDO INICIAL\b/.test(mm)) return 'saldo';
+    if(/RENDE FACIL|BB RENDE|CAIXINHA|COFRINHO|PORQUINHO|\bRDC\b|APLICACAO|APLIC\.? AUT|RESGATE|INVESTIMENTO AUTOMATICO|GUARDAD[OA]|POUPANCA|CDB/.test(mm)) return 'aplic';
+    if(/RENDIMENTO/.test(mm)) return 'rend';
+    try{ if(typeof window!=='undefined' && window.__EXTRES__ && __EXTRES__.classe) return __EXTRES__.classe(memo, v); }catch(e){} return classeLocal(memo, v); }
   function docDe(memo){ var m=String(memo||''); var c=m.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/); if(c) return {tipo:'cnpj', n:c[0].replace(/\D/g,'')};
     var p=m.match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/); if(p) return {tipo:'cpf', n:p[0].replace(/\D/g,'')}; return null; }
 
-  /* ---- PDF: paginas [{items:[{str,x,y,w}]}] -> {meta, linhas} ---- */
+  /* ---- PDF: paginas [{items:[{str,x,y,w}]}] -> {meta, linhas} ----
+     Ancora = o VALOR de cada lancamento (coluna Valor/Credito/Debito, sem a coluna Saldo).
+     Data = a ultima data vista no inicio de uma linha (dd/mm/aaaa, "17 AGO 2026", "1 de novembro de 2026").
+     Sinal: -, (-), D/C, +/-, coluna de debito ou secao "Total de saidas" (Nubank). */
+  var MESN={JAN:1,FEV:2,MAR:3,ABR:4,MAI:5,JUN:6,JUL:7,AGO:8,SET:9,OUT:10,NOV:11,DEZ:12,JANEIRO:1,FEVEREIRO:2,MARCO:3,ABRIL:4,MAIO:5,JUNHO:6,JULHO:7,AGOSTO:8,SETEMBRO:9,OUTUBRO:10,NOVEMBRO:11,DEZEMBRO:12};
+  function dataInicio(txt){
+    var T=norm(txt), m;
+    if((m=T.match(/^(\d{2})\/(\d{2})\/(\d{4})\b/))) return m[1]+'/'+m[2]+'/'+m[3];
+    if((m=T.match(/^(\d{1,2}) (?:DE )?([A-Z]{3,9})\.? (?:DE )?(\d{4})\b/)) && MESN[m[2]]) return pad2(m[1])+'/'+pad2(MESN[m[2]])+'/'+m[3];
+    return '';
+  }
+  function pad2(n){ n=String(n); return n.length<2?'0'+n:n; }
+  function ehPeriodo(txt){ var T=norm(txt); if((T.match(/\b(19|20)\d{2}\b/g)||[]).length>=2 && (T.match(/\d{2}\/\d{2}\/\d{4}|\d{1,2} DE [A-Z]{3,9} DE \d{4}/g)||[]).length>=2) return true; return /(\d{2}\/\d{2}\/\d{4}|\d{4}).*\b(A|ATE)\b.*(\d{2}\/\d{2}\/\d{4}|\d{4})/.test(T) && (T.match(/\d{4}/g)||[]).length>=2; }
   function lerPaginas(pages){
     var texto=pages.map(function(p){ return p.items.map(function(i){ return i.str; }).join(' '); }).join('\n');
+    var topo1=((pages[0]||{items:[]}).items.slice(0,40).map(function(i){ return i.str; }).join(' '));
     var meta={banco:'', titular:'', cnpj:'', agencia:'', conta:'', ini:'', fim:'', testado:false};
-    var T=norm(texto);
-    if(/PAGSEGURO|PAGBANK/.test(T)){ meta.banco='PagBank'; meta.testado=true; }
+    var T=norm(texto), T1=norm(topo1);
+    if(/PAGSEGURO|PAGBANK/.test(T1)){ meta.banco='PagBank'; meta.testado=true; }
     else if(/SALDO TOTAL DISPONIVEL DIA|LANCAMENTOS DO PERIODO/.test(T)){ meta.banco='Ita\u00fa'; meta.testado=true; }
-    else if(/BRADESCO/.test(T)) meta.banco='Bradesco';
-    else if(/NU PAGAMENTOS|NUBANK/.test(T)) meta.banco='Nubank';
-    else if(/BANCO INTER\b/.test(T)) meta.banco='Inter';
-    else if(/SICOOB/.test(T)) meta.banco='Sicoob';
-    else if(/SICREDI/.test(T)) meta.banco='Sicredi';
-    else if(/CAIXA ECONOMICA/.test(T)) meta.banco='Caixa';
-    else if(/SANTANDER/.test(T)) meta.banco='Santander';
-    else if(/BANCO DO BRASIL/.test(T)) meta.banco='Banco do Brasil';
-    else if(/MERCADO PAGO/.test(T)) meta.banco='Mercado Pago';
-    else if(/ITAU/.test(T)) meta.banco='Ita\u00fa';
-    var pr=T.match(/PERIODO:?\s*(?:DE\s*)?(\d{2}\/\d{2}\/\d{4})\s*(?:A|ATE)\s*(\d{2}\/\d{2}\/\d{4})/);
-    if(pr){ meta.ini=pr[1]; meta.fim=pr[2]; }
-    var cn=texto.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/); if(cn) meta.cnpj=cn[0].replace(/\D/g,'');
-    var ag=T.match(/AGENCIA:?\s*(\d{3,5})/); if(ag) meta.agencia=ag[1];
-    var ct=T.match(/CONTA(?: CORRENTE)?:?\s*([\d\.]{3,}-?[\dX])/); if(ct) meta.conta=ct[1].replace(/\./g,'');
-    var p0=(pages[0]||{items:[]}).items.filter(function(i){ return String(i.str).trim(); });
-    for(var k=0;k<p0.length;k++){ var s=String(p0[k].str).trim(); if(/[A-Za-z]{3,}/.test(s) && !/EXTRATO|EMITIDO|PERIODO|AG[E\u00ca]NCIA|CONTA|CNPJ|SALDO|PAGSEGURO|LIMITE|^DATA/i.test(s)){ meta.titular=s; break; } }
+    else if(/BB RENDE|BANCO DO BRASIL/.test(T) || (/\bLOTE\b/.test(T1) && /HISTORICO/.test(T1) && /\bDIA\b/.test(T1))){ meta.banco='Banco do Brasil'; meta.testado=true; }
+    else if(/VALORES EM R\$/.test(T1) && /MOVIMENTACOES/.test(T)){ meta.banco='Nubank'; meta.testado=true; }
+    else if(/NU PAGAMENTOS|NUBANK/.test(T1)) meta.banco='Nubank';
+    else if(/BANCO INTER|INTER\.CO|BANCOINTER/.test(T1)) meta.banco='Inter';
+    else if(/SICOOB/.test(T1)) meta.banco='Sicoob';
+    else if(/SICREDI/.test(T1)) meta.banco='Sicredi';
+    else if(/BRADESCO/.test(T1)) meta.banco='Bradesco';
+    else if(/CAIXA ECONOMICA|CAIXA\b/.test(T1)) meta.banco='Caixa';
+    else if(/SANTANDER/.test(T1)) meta.banco='Santander';
+    else if(/MERCADO PAGO/.test(T1)) meta.banco='Mercado Pago';
+    else if(/C6 BANK|BANCO C6/.test(T1)) meta.banco='C6 Bank';
+    else if(/ITAU/.test(T1)) meta.banco='Ita\u00fa';
+    var pr;
+    if((pr=T.match(/PERIODO:?\s*(?:DE\s*)?(\d{2}\/\d{2}\/\d{4})\s*(?:A|ATE)\s*(\d{2}\/\d{2}\/\d{4})/))){ meta.ini=pr[1]; meta.fim=pr[2]; }
+    else if((pr=T.match(/PERIODO:?\s*(\d{2})\s*A\s*(\d{2})\/(\d{2})\/(\d{4})/))){ meta.ini=pr[1]+'/'+pr[3]+'/'+pr[4]; meta.fim=pr[2]+'/'+pr[3]+'/'+pr[4]; }
+    else if((pr=T.match(/(\d{1,2}) DE ([A-Z]{3,9}) DE (\d{4}) (?:A |ATE )?(\d{1,2}) DE ([A-Z]{3,9}) DE (\d{4})/)) && MESN[pr[2]] && MESN[pr[5]]){ meta.ini=pad2(pr[1])+'/'+pad2(MESN[pr[2]])+'/'+pr[3]; meta.fim=pad2(pr[4])+'/'+pad2(MESN[pr[5]])+'/'+pr[6]; }
+    var cn=topo1.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/)||texto.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/); if(cn) meta.cnpj=cn[0].replace(/\D/g,'');
+    var ag=T1.match(/AGENCIA:?\s*(\d{1,5}(?:-\d)?)/); if(ag) meta.agencia=ag[1];
+    var ct=T1.match(/CONTA(?: CORRENTE)?:?\s*([\d\.]{3,}-?[\dX])/); if(ct) meta.conta=ct[1].replace(/\./g,'');
+    var tc=topo1.match(/Cliente:\s*([^\n]+?)(?:\s{2,}|Per[i\u00ed]odo|Ag[e\u00ea]ncia|$)/i);
+    if(tc) meta.titular=tc[1].trim();
+    else { var p0=(pages[0]||{items:[]}).items.filter(function(i){ return String(i.str).trim(); });
+      for(var k=0;k<p0.length;k++){ var s0=String(p0[k].str).trim(); if(/[A-Za-z]{3,}/.test(s0) && !/EXTRATO|EMITIDO|PER[I\u00cd]ODO|AG[E\u00ca]NCIA|CONTA|CNPJ|SALDO|PAGSEGURO|LIMITE|^DATA|VALORES|^DE /i.test(s0)){ meta.titular=s0; break; } } }
 
-    var linhas=[], ign=0, col=null;
+    var linhas=[], ign=0, col=null, curDate='', curSinal=0, parar=false;
     pages.forEach(function(pg){
+      if(parar) return;
       var it=pg.items.filter(function(i){ return String(i.str).trim()!==''; }).map(function(i){ return {s:String(i.str).trim(), x:i.x, y:i.y, xr:i.x+i.w}; });
-      /* fim da tabela: quadros de saldo e de lancamentos futuros (Itau) */
-      var fimY=-1; it.forEach(function(i){ if(/^(lan[c\u00e7]amentos futuros|saldo da conta corrente|resumo do per[i\u00ed]odo|total de (entradas|sa[i\u00ed]das))/i.test(i.s) && i.y>fimY) fimY=i.y; });
+      /* fim da tabela: quadros finais do Itau etc */
+      var fimY=-1; it.forEach(function(i){ if(/^(lan[c\u00e7]amentos futuros|saldo da conta corrente|resumo do per[i\u00ed]odo|total de (cr[e\u00e9]ditos|d[e\u00e9]bitos) do per[i\u00ed]odo)/i.test(i.s) && i.y>fimY) fimY=i.y; });
       if(fimY>-1) it=it.filter(function(i){ return i.y>fimY+2; });
-      var hData=it.filter(function(i){ return /^data$/i.test(i.s); }).sort(function(a,b){ return b.y-a.y; })[0];
-      if(hData){
-        var mesma=function(i){ return Math.abs(i.y-hData.y)<4; };
-        var hVal=it.filter(function(i){ return mesma(i) && /^valor/i.test(i.s); })[0];
-        var hSal=it.filter(function(i){ return mesma(i) && /^saldo/i.test(i.s); })[0];
-        col={xData:hData.x, val:hVal?hVal.xr:null, sal:hSal?hSal.xr:null};
-      }
-      if(!col) return;
-      var topo=hData?hData.y-2:99999;
-      var datas=it.filter(function(i){ return DATA.test(i.s) && Math.abs(i.x-col.xData)<25 && i.y<topo; });
-      if(!datas.length) return;
-      var gap=9, ys=datas.map(function(d){ return d.y; }).sort(function(a,b){ return b-a; });
-      for(var q=1;q<ys.length;q++){ var g=(ys[q-1]-ys[q])/2; if(g>1 && g<gap) gap=Math.max(3,g); }
-      var rows=datas.map(function(d){ return {d:d, its:[]}; });
-      it.forEach(function(i){
-        if(i.y>=topo || datas.indexOf(i)>-1) return;
-        var best=null, bd=1e9; rows.forEach(function(r){ var dy=Math.abs(r.d.y-i.y); if(dy<bd){ bd=dy; best=r; } });
-        if(best && bd<=gap+0.5) best.its.push(i);
+      /* junta sinal solto ao lado do valor: "100,00" "D" / "(-)" */
+      it.forEach(function(i){ if(/^(\([+-]\)|[CD]|[+-])$/.test(i.s)){ var alvo=null; it.forEach(function(j){ if(j!==i && Math.abs(j.y-i.y)<3 && j.xr<=i.x+2 && i.x-j.xr<26 && num(j.s) && (!alvo || j.xr>alvo.xr)) alvo=j; }); if(alvo){ alvo.s=alvo.s+i.s; i.s=''; } } });
+      it.forEach(function(i){ if(/^[+-]$/.test(i.s)){ var alvo=null; it.forEach(function(j){ if(j!==i && Math.abs(j.y-i.y)<3 && j.x>=i.xr-1 && j.x-i.xr<20 && num(j.s)) alvo=j; }); if(alvo){ alvo.s=i.s+alvo.s; i.s=''; } } });
+      it=it.filter(function(i){ return i.s!==''; });
+      /* linhas por altura */
+      it.sort(function(a,b){ return b.y-a.y || a.x-b.x; });
+      var L=[]; it.forEach(function(i){ var l=L.length?L[L.length-1]:null; if(l && Math.abs(l.y-i.y)<2.6){ l.its.push(i); } else L.push({y:i.y, its:[i]}); });
+      L.forEach(function(l){ l.its.sort(function(a,b){ return a.x-b.x; }); l.txt=l.its.map(function(i){ return i.s; }).join(' '); });
+      /* cabecalho de colunas */
+      L.forEach(function(l){
+        var hd=l.its.filter(function(i){ return /^(data|dia|dt\.?|data mov\.?|data lan[c\u00e7]\.?)$/i.test(i.s); })[0];
+        var hv=l.its.filter(function(i){ return /^(valor|cr[e\u00e9]dito|d[e\u00e9]bito|entradas?|sa[i\u00ed]das?)/i.test(i.s); });
+        if(hd && hv.length){ var c={xData:hd.x, y:l.y, val:null, cred:null, deb:null, sal:null};
+          l.its.forEach(function(i){ if(/^valor/i.test(i.s)) c.val=i.xr; else if(/^(cr[e\u00e9]dito|entradas?)/i.test(i.s)) c.cred=i.xr; else if(/^(d[e\u00e9]bito|sa[i\u00ed]das?)/i.test(i.s)) c.deb=i.xr; else if(/^saldo/i.test(i.s)) c.sal=i.xr; });
+          col=c; l.head=true; }
       });
-      rows.forEach(function(r){
-        var nums=[], txt=[];
-        r.its.forEach(function(i){ var v=num(i.s); if(v!==null && i.x>col.xData+150) nums.push({v:v, xr:i.xr}); else txt.push(i); });
-        var valor=null;
-        nums.forEach(function(n){
-          if(col.sal!==null && col.val!==null){ if(Math.abs(n.xr-col.val)<=Math.abs(n.xr-col.sal)) valor=n.v; }
-          else if(valor===null) valor=n.v;
-        });
-        txt.sort(function(a,b){ return Math.abs(a.x-b.x)>6 ? a.x-b.x : b.y-a.y; });
-        var memo=txt.map(function(i){ return i.s; }).join(' ').replace(/\s+/g,' ').trim();
-        if(valor===null){ ign++; return; }
-        linhas.push({d:r.d.s, ym:ymDe(r.d.s), v:r2(valor), m:memo.slice(0,140)});
+      /* acha o valor de cada linha */
+      L.forEach(function(l){
+        if(l.head) return;
+        var d=dataInicio(l.txt);
+        if(d && !ehPeriodo(l.txt)){ l.data=d; }
+        if(/\bTOTAL DE ENTRADAS\b|^ENTRADAS$/.test(norm(l.txt))){ curSinal=1; l.total=true; }
+        else if(/\bTOTAL DE SAIDAS\b|^SAIDAS$/.test(norm(l.txt))){ curSinal=-1; l.total=true; }
+        var ms=[]; l.its.forEach(function(i){ var n=num(i.s); if(n) ms.push({n:n, i:i}); });
+        if(!ms.length || l.total) return;
+        var esc=null, sg=0;
+        if(col && (col.val!==null || col.cred!==null || col.deb!==null)){
+          ms.forEach(function(m){ var xr=m.i.xr, best=null, bd=45;
+            [['val',col.val],['cred',col.cred],['deb',col.deb],['sal',col.sal]].forEach(function(c){ if(c[1]===null) return; var dd=Math.abs(xr-c[1]); if(dd<bd){ bd=dd; best=c[0]; } });
+            if(best && best!=='sal' && (!esc)){ esc=m; sg=best==='deb'?-1:(best==='cred'?1:0); } });
+        } else {
+          var dir=ms.filter(function(m){ return m.i.x>150; });
+          if(dir.length>=2) esc=dir[0]; else if(dir.length) esc=dir[0];
+        }
+        if(!esc) return;
+        var v=esc.n.v;
+        if(!esc.n.sinal){ if(sg) v=sg*Math.abs(v); else if(curSinal) v=curSinal*Math.abs(v); }
+        l.valor=v; l.vi=esc.i;
+      });
+      /* textos de linhas sem valor vao para o lancamento mais perto (descricao em 2 ou 3 linhas) */
+      var vals=L.filter(function(l){ return l.valor!==undefined; });
+      var gap=9; for(var q=1;q<vals.length;q++){ var g=(vals[q-1].y-vals[q].y)/2; if(g>1 && g<gap) gap=Math.max(3,g); }
+      L.forEach(function(l){ if(l.valor!==undefined || l.head || l.total || l.data) return; var best=null, bd=1e9; vals.forEach(function(v){ var dy=Math.abs(v.y-l.y); if(dy<bd){ bd=dy; best=v; } }); if(best && bd<=gap+0.6) (best.extra=best.extra||[]).push(l); });
+      L.forEach(function(l){
+        if(l.data) curDate=l.data;
+        if(l.valor===undefined) return;
+        if(!curDate){ ign++; return; }
+        var partes=[l].concat(l.extra||[]);
+        var tx=[]; partes.forEach(function(p){ p.its.forEach(function(i){ if(i===l.vi) return; if(num(i.s)) return; if(p===l && l.data && dataInicio(i.s)) return; if(p===l && l.data && tx.length===0 && /^\d{2}\/\d{2}\/\d{4}$/.test(i.s)) return; tx.push(i); }); });
+        tx.sort(function(a,b){ return Math.abs(a.x-b.x)>6 ? a.x-b.x : b.y-a.y; });
+        var memo=tx.map(function(i){ return i.s; }).join(' ').replace(/^\d{1,2} (de )?[A-Za-z\u00e7\u00c7]{3,9}\.? (de )?\d{4}\s*/i,'').replace(/\s+/g,' ').trim();
+        linhas.push({d:curDate, ym:ymDe(curDate), v:r2(l.valor), m:memo.slice(0,140)});
       });
     });
     return {fonte:'PDF', meta:meta, linhas:linhas, semValor:ign};
@@ -259,7 +307,8 @@
         if(!novas){ p.modo='igual'; p.marcado=false; p.txt='j\u00e1 existe igual \u2014 n\u00e3o soma de novo'; }
         else if(novas===m.linhas.length){ p.modo='substituir'; p.marcado=false; p.txt='j\u00e1 existe outro extrato deste m\u00eas \u2014 substituir?'; }
         else { p.modo='juntar'; p.txt='junta '+novas+' lan\u00e7amento(s) novo(s) ao que j\u00e1 existe'; }
-      } else if(ja){ p.modo='substituir'; p.marcado=false; p.txt='j\u00e1 existe extrato ('+(ja.resumo&&ja.resumo.fonte?ja.resumo.fonte:'arquivo')+') \u2014 substituir?'; }
+      } else if(ja && !ja.resumo && !ja.arquivoUrl && !ja.arquivoData){ p.modo='substituir'; p.marcado=true; p.txt='estava marcado como entregue \u2014 completa com este extrato'; }
+      else if(ja){ p.modo='substituir'; p.marcado=false; p.txt='j\u00e1 existe extrato ('+(ja.resumo&&ja.resumo.fonte?ja.resumo.fonte:'arquivo')+') \u2014 substituir?'; }
       if(m.parcial) p.txt+=' \u00b7 m\u00eas parcial ('+m.ini+' a '+m.fim+')';
       return p;
     });
@@ -418,14 +467,16 @@
     h+='<div class="x3-sm" style="margin-bottom:6px">O app separou '+lista.length+' m\u00eas(es). '+(admin?'Linhas de saldo, aplica\u00e7\u00e3o/resgate autom\u00e1tico, rendimentos e estornos ficam fora da receita. A retirada do s\u00f3cio \u00e9 separada pelo nome em Dados Cadastrais.':'')+'</div>';
     h+=tabelaPlanos(planos, admin);
     h+='<div id="x3-lin" style="display:none;max-height:260px;overflow:auto;margin-top:8px"></div>';
-    h+='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">'+(admin?'<button class="x3-bt" id="x3-verl">Ver lan\u00e7amentos</button>':'')+'<button class="x3-bt az" id="x3-salva"></button></div><div id="x3-prog" class="x3-sm"></div>';
+    h+='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">'+(admin?'<label class="x3-sm" style="display:flex;align-items:center;gap:5px;margin-right:auto"><input type="checkbox" id="x3-lanc" checked> \ud83d\udcc8 Lan\u00e7ar no faturamento (n\u00e3o troca o que veio das notas ou foi lan\u00e7ado \u00e0 m\u00e3o)</label><button class="x3-bt" id="x3-verl">Ver lan\u00e7amentos</button>':'')+'<button class="x3-bt az" id="x3-salva"></button></div><div id="x3-prog" class="x3-sm"></div>';
     box.innerHTML=h;
     function rot(){ var n=planos.filter(function(p){ return p.marcado; }).length; var b=el('x3-salva'); if(b){ b.textContent=(admin?'\ud83d\udcbe Salvar ':'\ud83d\udce4 Enviar ')+n+' m\u00eas(es)'; b.disabled=!n; } }
     ligarPlanos(box, planos, rot); rot();
     var vl=el('x3-verl'); if(vl) vl.onclick=function(){ var L=el('x3-lin'); if(L.style.display==='none'){ var t='<table class="x3-tb"><tr><th>Data</th><th style="text-align:left">Descri\u00e7\u00e3o</th><th>Valor</th><th style="text-align:left">Tipo</th></tr>'; lista.forEach(function(m){ m.linhas.slice(0,400).forEach(function(l){ t+='<tr><td style="text-align:left">'+esc(l.d)+'</td><td style="text-align:left;white-space:normal">'+esc(l.m)+'</td><td>'+moeda(l.v)+'</td><td style="text-align:left">'+classe(l.m,l.v)+'</td></tr>'; }); }); L.innerHTML=t+'</table>'; L.style.display='block'; } else L.style.display='none'; };
     el('x3-salva').onclick=async function(){ var b=this; b.disabled=true; b.textContent='\u23f3 Salvando...';
-      try{ var feitos=await salvar(cli, f, lido, planos, origem, null, function(p){ var g=el('x3-prog'); if(g) g.textContent='Enviando arquivo... '+p+'%'; });
+      try{ var lanc=admin && el('x3-lanc') && el('x3-lanc').checked;
+        var feitos=await salvar(cli, f, lido, planos, origem, null, function(p){ var g=el('x3-prog'); if(g) g.textContent='Enviando arquivo... '+p+'%'; });
         aviso((admin?'\ud83d\udcbe Salvo':'\ud83d\udce4 Enviado')+': '+feitos.map(ymLabel).join(', ')+' ('+cli+').');
+        if(lanc){ var rl=await lancarVarios(feitos.map(function(ym){ return acha(cli, ym); })); aviso(msgLanc(rl), rl.pulados.length?'info':'success'); }
         if(admin){ fechar(); render(true); } else telaCli(true, feitos); }
       catch(e){ aviso('Erro: '+(e&&e.message?e.message:e),'warn'); rot(); } };
   }
@@ -439,12 +490,35 @@
       h+='<tr><td><b>'+ymLabel(o.competencia)+'</b>'+((o.avisos||[]).length?'<br><span class="x3-sm">\u26a0 '+esc(o.avisos.join(' \u00b7 '))+'</span>':'')+'</td>'
         +(r?('<td>'+moeda(r.entradas)+'</td><td>'+moeda(r.saidas)+'</td><td class="ret">'+(C?moeda(C.G.socio||0):'\u2014')+'</td><td class="rec">'+(C?moeda(C.receita):'\u2014')+'</td><td>'+(C?moeda(C.despesa):'\u2014')+'</td>'):'<td colspan="5" style="text-align:left">'+(o.semMovimento?'\u2205 sem movimento':'arquivo sem leitura autom\u00e1tica')+'</td>')
         +'<td>'+((o.arquivoUrl||o.arquivoData)?'<a class="x3-bt" href="'+esc(o.arquivoUrl||o.arquivoData)+'" target="_blank" rel="noopener">\ud83d\udc41\ufe0f Arquivo</a>':'')+'</td></tr>'; });
-    h+='</table></div><div style="text-align:right;margin-top:12px"><button class="x3-bt vd" id="x3-conf">\u2714 Conferido</button></div>';
+    h+='</table></div><div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="x3-bt" id="x3-conf">\u2714 Conferido</button><button class="x3-bt vd" id="x3-confl">\u2714 Conferido e lan\u00e7ar no faturamento</button></div>';
     janela('\ud83d\udd0e Extrato enviado pelo cliente', h);
-    el('x3-conf').onclick=async function(){ var d=db(); if(!d) return; this.disabled=true;
-      try{ for(var i=0;i<regs.length;i++){ await d.collection(COL).doc(regs[i].id).set({conferidoEm:agora()},{merge:true}); } aviso('\u2714 Conferido.'); fechar(); tLoad=0; render(true); }catch(e){ aviso('Erro: '+(e&&e.message?e.message:e),'warn'); } };
+    async function conferir(lancar){ var d=db(); if(!d) return;
+      try{ for(var i=0;i<regs.length;i++){ await d.collection(COL).doc(regs[i].id).set({conferidoEm:agora()},{merge:true}); }
+        if(lancar){ var rl=await lancarVarios(regs); aviso(msgLanc(rl), rl.pulados.length?'info':'success'); } else aviso('\u2714 Conferido.');
+        fechar(); tLoad=0; await carregar(true); render(true); }catch(e){ aviso('Erro: '+(e&&e.message?e.message:e),'warn'); } }
+    el('x3-conf').onclick=function(){ this.disabled=true; conferir(false); };
+    el('x3-confl').onclick=function(){ this.disabled=true; conferir(true); };
   }
 
+  /* lanca no Controle de Faturamento os meses lidos; nunca troca lancamento das notas ou feito a mao */
+  async function lancarVarios(regs){
+    var d=db(), res={feitos:[], pulados:[]}; if(!d) return res;
+    try{ if(window.__EXTRES__) await __EXTRES__.carregar(true); }catch(e){}
+    var fat={}; try{ fat=__EXTRES__.estado().fat||{}; }catch(e){}
+    for(var i=0;i<regs.length;i++){ var o=regs[i]; if(!o || !o.resumo || !o.resumo.v || o.semMovimento) continue;
+      var k=String(o.cliente||'').trim().toLowerCase()+'|'+o.competencia, ja=fat[k];
+      if(ja && (ja.auto==='notas' || !/extrato/i.test(String(ja.obs||'')))){ res.pulados.push({o:o, por:ja.auto==='notas'?'notas':'\u00e0 m\u00e3o'}); continue; }
+      var C=contas(o), r=o.resumo; var rec=C?C.receita:r.entradas, desp=C?C.despesa:r.saidas, G=C?C.G:{};
+      var reg=String((cad[String(o.cliente).trim().toLowerCase()]||{}).regime||'');
+      var dados={cliente:o.cliente, tipo:/mei/i.test(reg)?'MEI':'ME', mesRef:o.competencia, faturamento:rec, despesa:desp,
+        obs:'Pelo extrato '+(r.fonte||'')+' ('+(r.banco||'banco')+', '+(r.inicio||'')+' a '+(r.fim||'')+'): recebimentos reais, sem saldos nem aplica\u00e7\u00f5es'+(C&&C.aporte?('; fora '+moeda(C.aporte)+' recebidos do s\u00f3cio'):'')+(G&&G.socio?('; fora '+moeda(G.socio)+' de retirada do s\u00f3cio'):'')+'. Lan\u00e7ado em '+agora()};
+      try{ if(ja && ja.id) await d.collection('faturamento').doc(String(ja.id)).set(dados,{merge:true}); else await d.collection('faturamento').add(dados); res.feitos.push(o); }catch(e){ res.pulados.push({o:o, por:'erro'}); }
+    }
+    try{ if(window.__EXTRES__) await __EXTRES__.carregar(true); }catch(e){}
+    try{ if(typeof carregarFaturamento==='function') carregarFaturamento(); }catch(e){}
+    return res;
+  }
+  function msgLanc(res){ var t='\ud83d\udcc8 Faturamento: '+res.feitos.length+' m\u00eas(es) lan\u00e7ado(s)'; if(res.pulados.length) t+=' \u00b7 '+res.pulados.length+' mantido(s) (j\u00e1 lan\u00e7ado pelas notas ou \u00e0 m\u00e3o: '+res.pulados.map(function(p){ return ymLabel(p.o.competencia); }).join(', ')+')'; return t; }
   function contas(o){ try{ if(o && o.resumo && o.resumo.v && window.__EXTRES__ && __EXTRES__.contas) return __EXTRES__.contas(o.resumo, o.cliente); }catch(e){} return null; }
   function fatDe(o){ try{ var f=__EXTRES__.estado().fat; return f[String(o.cliente||'').trim().toLowerCase()+'|'+o.competencia]||null; }catch(e){ return null; } }
   function ocultos(){ try{ return JSON.parse(localStorage.getItem('x3-ocultos')||'{}'); }catch(e){ return {}; } }
@@ -537,8 +611,9 @@
     h+='</div></div>';
     /* entradas e saidas */
     var comR=doMes.filter(function(o){ return o.resumo && !o.semMovimento; }).sort(function(a,b){ return String(a.cliente).localeCompare(String(b.cliente)); });
-    h+='<div class="x3-card"><b>\ud83d\udcb0 Entradas e sa\u00eddas de '+ymLabel(cp)+' (calculado pelo extrato)</b> <span class="x3-sm">\u2014 cliente com nota: o faturamento continua vindo das notas; o extrato serve para conferir</span>';
-    if(!comR.length) h+='<div class="x3-sm" style="margin-top:8px">Nenhum extrato lido neste m\u00eas. PDF do PagBank e do Ita\u00fa e OFX de qualquer banco s\u00e3o lidos sozinhos.</div>';
+    var faltam=ext.filter(function(o){ return o.resumo && o.resumo.v && !o.semMovimento && o.conferidoEm!==null && !(o.origem==='cliente' && !o.conferidoEm) && !fatDe(o); });
+    h+='<div class="x3-card"><div class="x3-hdr"><b>\ud83d\udcb0 Entradas e sa\u00eddas de '+ymLabel(cp)+' (calculado pelo extrato)</b>'+(faltam.length?'<button class="x3-bt vd" id="x3-lanctodos">\ud83d\udcc8 Lan\u00e7ar no faturamento os '+faltam.length+' m\u00eas(es) lidos que faltam</button>':'')+'</div><div class="x3-sm">Cliente com nota: o faturamento das notas nunca \u00e9 trocado; o extrato serve para conferir.</div>';
+    if(!comR.length) h+='<div class="x3-sm" style="margin-top:8px">Nenhum extrato lido neste m\u00eas. PDF do PagBank, Ita\u00fa, Banco do Brasil e Nubank e OFX de qualquer banco s\u00e3o lidos sozinhos.</div>';
     else {
       h+='<div class="x3-rol"><table class="x3-tb" style="margin-top:6px"><tr><th>Cliente</th><th>Fonte</th><th>Entradas</th><th>Sa\u00eddas</th><th>Retirada do s\u00f3cio</th><th>Receita</th><th>Despesa</th><th></th></tr>';
       comR.forEach(function(o,ix){ var r=o.resumo, C=contas(o), F=fatDe(o);
@@ -554,6 +629,9 @@
     el('x3-anexa').onclick=function(){ abrirAnexar(''); };
     el('x3-cobra').onclick=function(){ var b=el('ex-cobrar'); if(b) b.click(); else aviso('Abra a grade do ano e use "Cobrar os atrasados".','info'); };
     el('x3-rec').onclick=async function(){ tLoad=0; await carregar(true); render(true); };
+    var blt=el('x3-lanctodos'); if(blt) blt.onclick=async function(){ var porCli={}; faltam.forEach(function(o){ (porCli[o.cliente]=porCli[o.cliente]||[]).push(ymLabel(o.competencia)); });
+      if(!confirm('Lan\u00e7ar no Controle de Faturamento pelo extrato:\n\n'+Object.keys(porCli).map(function(c){ return c+': '+porCli[c].join(', '); }).join('\n')+'\n\nMeses j\u00e1 lan\u00e7ados pelas notas ou \u00e0 m\u00e3o n\u00e3o s\u00e3o trocados.')) return;
+      blt.disabled=true; blt.textContent='\u23f3 Lan\u00e7ando...'; var rl=await lancarVarios(faltam); aviso(msgLanc(rl), rl.pulados.length?'info':'success'); render(true); };
     [].slice.call(root.querySelectorAll('[data-x3lote]')).forEach(function(b){ b.onclick=function(){ abrirLote(lotesArr[Number(b.getAttribute('data-x3lote'))]); }; });
     [].slice.call(root.querySelectorAll('[data-x3cob]')).forEach(function(b){ b.onclick=function(){ var a=atr[Number(b.getAttribute('data-x3cob'))]; if(confirm('Enviar cobran\u00e7a do extrato para '+a.cli+'?\n\nMeses: '+a.ms.map(ymLabel).join(', '))) cobrarCli(a.cli, a.ms); }; });
     [].slice.call(root.querySelectorAll('[data-x3anx]')).forEach(function(b){ b.onclick=function(){ abrirAnexar(atr[Number(b.getAttribute('data-x3anx'))].cli); }; });
