@@ -300,7 +300,7 @@
   function planejar(cli, lista){
     return lista.map(function(m){
       var ja=acha(cli, m.ym), p={m:m, ja:ja, modo:'novo', marcado:true, novas:m.linhas.length, txt:'novo'};
-      if(ja && ja.semMovimento){ p.modo='substituir'; p.marcado=false; p.txt='estava "sem movimento" \u2014 substituir?'; }
+      if(ja && ja.semMovimento){ var temMov=(m.resumo.qtdEntradas+m.resumo.qtdSaidas)>0; p.modo='substituir'; p.marcado=temMov; p.txt=temMov?'estava "sem movimento", mas o extrato tem lan\u00e7amentos \u2014 substitui':'estava "sem movimento" \u2014 substituir?'; }
       else if(ja && Array.isArray(ja.linhas) && ja.linhas.length){
         var tem={}; ja.linhas.forEach(function(l){ tem[l.i]=1; });
         var novas=m.linhas.filter(function(l){ return !tem[l.i]; }).length; p.novas=novas;
@@ -600,6 +600,9 @@
     ext.forEach(function(o){ if(o.competencia<ymAdd(hoje,-6)) return; (o.avisos||[]).forEach(function(t,i){ var k=o.id+'|'+i; if(!oc[k]) conf.push({k:k, t:o.cliente+' \u00b7 '+ymLabel(o.competencia), s:t}); }); });
     var semSocio={}; doMes.forEach(function(o){ if(o.resumo && !socios[String(o.cliente).trim().toLowerCase()] && !oc['soc|'+o.cliente]) semSocio[o.cliente]=1; });
     Object.keys(semSocio).forEach(function(c){ conf.push({k:'soc|'+c, t:c+' \u00b7 s\u00f3cio sem nome no cadastro', s:'Preencha o campo S\u00f3cio em Dados Cadastrais \u2014 sem o nome, a retirada do s\u00f3cio entra como despesa'}); });
+    var comExt={}; ext.forEach(function(o){ if(o.resumo) comExt[String(o.cliente).trim().toLowerCase()]=1; });
+    ext.forEach(function(o){ if(o.resumo || o.semMovimento || o.competencia<inicio() || o.competencia>hoje) return; if(!comExt[String(o.cliente).trim().toLowerCase()]) return; var k='vaz|'+o.id; if(oc[k]) return;
+      conf.push({k:k, t:o.cliente+' \u00b7 '+ymLabel(o.competencia), s:'Marcado como entregue, mas sem entradas e sa\u00eddas \u2014 anexe o extrato deste m\u00eas para o relat\u00f3rio do ano ficar completo'}); });
     doMes.forEach(function(o){ if(o.resumo && !o.resumo.v && !oc['old|'+o.id]) conf.push({k:'old|'+o.id, t:o.cliente+' \u00b7 '+ymLabel(o.competencia), s:'Resumo antigo (somava saldos) \u2014 anexe o arquivo de novo'}); });
     h+='<div class="x3-card"><b>\u26a0\ufe0f Conferir</b>';
     if(!conf.length) h+='<div class="x3-sm" style="margin-top:8px">Nada para conferir.</div>';
