@@ -105,3 +105,6 @@ App separado, em ícones, para cliente avulso pedir nota (MEI serviço, ME servi
 - Instalação (09/12/2026): `nota-avulsa.webmanifest` SEM start_url e com scope `./nota-avulsa.html` (não colide com o app
   principal; o app instalado abre o endereço onde foi instalado: painel ou link do cliente). Usa o MESMO sw.js do app
   (mesmo registro). Cliente anônimo também guarda o código em localStorage `aparat_avulsa_meu`. Ícone "Instalar" nas duas telas.
+- Trava do painel (09/12/2026): o painel da nota avulsa usa a MESMA trava do App APARAT (localStorage `apTrava_<uid24>`,
+  mesmo hash do PIN, mesma digital WebAuthn): pede digital/PIN ao abrir, após 5 min parado, ao voltar do 2º plano e no
+  cadeado do topo. 5 erros = sai e pede senha. Socorro: localStorage.apTravaOff='1'. Só no modo firebase (demo não trava).

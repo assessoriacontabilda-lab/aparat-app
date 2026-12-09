@@ -113,6 +113,16 @@ table.it{width:100%;border-collapse:collapse;font-size:14px}table.it td{padding:
 .login img{width:84px;height:84px;border-radius:22px;background:#fff;margin-bottom:14px}
 .pinr{display:flex;gap:10px;justify-content:center;margin:20px 0}.pinr input{width:56px;text-align:center;font-size:26px}
 @media(max-width:600px){.track{padding:14px 4px}.track .st small{font-size:11px;line-height:1.2}.st .d{width:38px;height:38px;font-size:18px}.st:not(:last-child)::after{top:19px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{min-height:150px}.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}}
+#trava{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;overflow:auto}
+#trava .tv-logo{width:72px;height:72px;border-radius:18px;background:#fff;margin-bottom:14px}
+#trava h2{font-size:26px;margin:0 0 4px}#trava p{font-size:16px;color:var(--mut);margin:0 0 14px;max-width:340px;line-height:1.5}
+#trava .tv-msg{min-height:24px;margin:0 0 10px}#trava .tv-msg.er{color:#ff7b72}#trava .tv-msg.ok{color:var(--ok)}
+.tv-pts{display:flex;gap:14px;margin:4px 0 12px}.tv-pts i{width:16px;height:16px;border-radius:50%;border:2px solid var(--az);opacity:.45}.tv-pts i.f{background:var(--az);opacity:1}
+.tv-tec{display:grid;grid-template-columns:repeat(3,72px);gap:12px;margin-bottom:8px}
+.tv-tec button{width:72px;height:72px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:26px;font-weight:700;cursor:pointer}
+.tv-tec button:active{background:var(--az2)}
+.tv-dig{width:110px;height:110px;border-radius:50%;border:3px solid var(--az);background:rgba(79,124,255,.14);font-size:50px;cursor:pointer;margin-bottom:12px}
+.tv-lk{background:none;border:0;color:var(--azl);font:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:10px}
 </style>
 </head>
 <body>
@@ -312,6 +322,127 @@ async function instalar(){
    <ul class="chk">${passos.map((t, i) => `<li><b class="bal" style="color:var(--azl);min-width:1.2em">${i + 1}</b><span>${esc(t)}</span></li>`).join('')}</ul>
    <p class="hint" style="margin-top:12px">Depois é só tocar no ícone da APARAT para abrir.</p>`);
 }
+
+/* ======== trava do painel: a MESMA do App APARAT (digital do aparelho ou PIN) ========
+   Usa a mesma chave do localStorage (apTrava_<uid>) e o mesmo cálculo do PIN do App APARAT:
+   o PIN e a digital que o Daniel já criou lá valem aqui, no mesmo aparelho (e vice-versa).
+   Trava ao abrir, depois de 5 min parado, ao voltar do segundo plano e no cadeado do topo.
+   Chave de socorro igual à do app: localStorage.apTravaOff = '1'. */
+const TV = {min: 5, max: 5, aberta: false, ok: false, toque: Date.now(), tecla: null};
+function tvLs(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){ return null; } }
+function tvChave(){ const u = Fire.auth && Fire.auth.currentUser; return 'apTrava_' + (u ? String(u.uid).replace(/[^\w.\-]+/g, '_').slice(0, 24) : 'x'); }
+function tvConf(){ try { return JSON.parse(tvLs(tvChave()) || 'null'); } catch(e){ return null; } }
+function tvGravar(c){ tvLs(tvChave(), JSON.stringify(c)); }
+function tvB64(buf){ const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+function tvDeB64(str){ const s = atob(str), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
+function tvRnd(n){ return crypto.getRandomValues(new Uint8Array(n)); }
+async function tvHash(pin, sal){
+  if (!window.crypto || !crypto.subtle) return 'sem-cripto:' + sal + ':' + pin;
+  let h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(sal) + '|' + String(pin) + '|aparat'));
+  for (let i = 0; i < 2000; i++) h = await crypto.subtle.digest('SHA-256', h);
+  const b = new Uint8Array(h); let s = ''; for (let i = 0; i < b.length; i++) s += ('0' + b[i].toString(16)).slice(-2); return s;
+}
+async function tvTemLeitor(){ try { return !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch(e){ return false; } }
+
+function tvCaixa(html){
+  let d = $('#trava');
+  if (!d){ d = document.createElement('div'); d.id = 'trava'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d); }
+  d.innerHTML = `<img class="tv-logo" src="icone-aparat.png" alt="APARAT">` + html;
+  TV.aberta = true; TV.tecla = null; document.body.style.overflow = 'hidden'; return d;
+}
+function tvFechar(){ const d = $('#trava'); if (d) d.remove(); TV.aberta = false; TV.ok = true; TV.tecla = null; TV.toque = Date.now(); document.body.style.overflow = ''; }
+const tvPontos = () => `<div class="tv-pts" aria-hidden="true"><i></i><i></i><i></i><i></i></div>`;
+const tvTeclado = () => `<div class="tv-tec">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-n="${n}">${n}</button>`).join('')}<span></span><button data-n="0">0</button><button data-n="x" aria-label="Apagar">⌫</button></div>`;
+function tvLigar(fim){
+  let pin = '';
+  const pinta = () => document.querySelectorAll('#trava .tv-pts i').forEach((p, i) => p.classList.toggle('f', i < pin.length));
+  const tecla = n => { if (n === 'x') pin = pin.slice(0, -1); else if (pin.length < 4) pin += n; pinta();
+    if (pin.length === 4){ const p = pin; pin = ''; TV.tecla = null; setTimeout(() => { pinta(); fim(p); }, 140); } };
+  document.querySelectorAll('#trava .tv-tec button').forEach(b => b.onclick = () => tecla(b.dataset.n));
+  TV.tecla = tecla;
+}
+addEventListener('keydown', e => { if (TV.aberta && TV.tecla){ if (/^\d$/.test(e.key)) TV.tecla(e.key); else if (e.key === 'Backspace') TV.tecla('x'); } });
+
+async function tvSair(){
+  tvLs(tvChave(), null); tvLs('apTravaErros', null);
+  try { await Fire.auth.signOut(); } catch(e){}
+  try { sessionStorage.removeItem('aparat_adm'); } catch(e){}
+  location.reload();
+}
+function tvCriar(depois){
+  let etapa = 1, primeiro = '';
+  const desenha = (msg, er) => {
+    tvCaixa(`<h2>Proteja o painel</h2><p>${etapa === 1 ? 'Escolha um <b>PIN de 4 números</b>. Ele vai ser pedido sempre que o painel abrir.' : 'Digite o mesmo PIN outra vez para confirmar.'}</p>
+      ${tvPontos()}<p class="tv-msg${er ? ' er' : ''}">${msg || (etapa === 1 ? 'Escolha 4 números' : 'Repita os 4 números')}</p>${tvTeclado()}
+      <button class="tv-lk" id="tv-sair">Sair da conta</button>`);
+    $('#tv-sair').onclick = tvSair;
+    tvLigar(async pin => {
+      if (etapa === 1){
+        if (/^(\d)\1{3}$/.test(pin) || pin === '1234' || pin === '0000') return desenha('Esse PIN é fácil demais. Escolha outro.', 1);
+        primeiro = pin; etapa = 2; return desenha();
+      }
+      if (pin !== primeiro){ etapa = 1; primeiro = ''; return desenha('Os dois PINs não bateram. Vamos de novo.', 1); }
+      const sal = tvB64(tvRnd(12)), velha = tvConf() || {};
+      tvGravar({pinHash: await tvHash(pin, sal), sal, cred: velha.cred || '', min: velha.min || TV.min, criadoEm: Date.now()});
+      if (!velha.cred && await tvTemLeitor()) tvAtivarDigital(depois); else { tvFechar(); if (depois) depois(); }
+    });
+  };
+  desenha();
+}
+function tvAtivarDigital(depois){
+  const fim = () => { tvFechar(); if (depois) depois(); };
+  tvCaixa(`<h2>Ativar a digital</h2><p>PIN criado. Se quiser, abra o painel também com a digital (no PC, com o Windows Hello), sem digitar nada.</p>
+    <button class="tv-dig" id="tv-dig" aria-label="Ativar a digital">👆</button><p class="tv-msg" id="tv-msg">Toque aqui e depois no leitor</p>
+    <button class="tv-lk" id="tv-depois">Deixar só o PIN</button>`);
+  $('#tv-dig').onclick = async () => { const m = $('#tv-msg'); m.textContent = 'Lendo...'; m.className = 'tv-msg';
+    try { const u = Fire.auth.currentUser;
+      const cred = await navigator.credentials.create({publicKey: {challenge: tvRnd(32), rp: {name: 'APARAT Contabilidade'},
+        user: {id: tvRnd(16), name: String(u.email || 'admin'), displayName: 'Daniel'},
+        pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}],
+        authenticatorSelection: {authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred'}, timeout: 60000, attestation: 'none'}});
+      const c = tvConf() || {}; c.cred = tvB64(cred.rawId); tvGravar(c);
+      m.textContent = 'Pronto! Digital ativada.'; m.className = 'tv-msg ok'; setTimeout(fim, 800);
+    } catch(e){ m.textContent = 'Não deu para ativar a digital aqui. O PIN continua valendo.'; m.className = 'tv-msg er'; } };
+  $('#tv-depois').onclick = fim;
+}
+function tvDestravar(depois){
+  const c = tvConf(); if (!c || !c.pinHash) return tvCriar(depois);
+  const fim = () => { tvLs('apTravaErros', null); tvFechar(); if (depois) depois(); };
+  const pinTela = msg => {
+    tvCaixa(`<h2>Digite seu PIN</h2><p>O mesmo PIN do App APARAT</p>${tvPontos()}<p class="tv-msg${msg ? ' er' : ''}">${msg || ''}</p>${tvTeclado()}
+      ${c.cred ? '<button class="tv-lk" id="tv-volta">Usar a digital</button>' : ''}<button class="tv-lk" id="tv-esq">Esqueci o PIN (entrar com a senha)</button>`);
+    if ($('#tv-volta')) $('#tv-volta').onclick = digTela;
+    $('#tv-esq').onclick = tvSair;
+    tvLigar(async pin => {
+      if (await tvHash(pin, c.sal) === c.pinHash) return fim();
+      const n = Number(tvLs('apTravaErros') || 0) + 1; tvLs('apTravaErros', String(n));
+      if (n >= TV.max){ pinTela('Muitas tentativas. Entre de novo com o e-mail e a senha.'); TV.tecla = null; return setTimeout(tvSair, 1600); }
+      pinTela(`PIN errado. Faltam ${TV.max - n} tentativa(s).`);
+    });
+  };
+  const digTela = () => {
+    tvCaixa(`<h2>Olá, Daniel</h2><p>Encoste o dedo para abrir o painel</p><button class="tv-dig" id="tv-dig" aria-label="Usar a digital">👆</button>
+      <p class="tv-msg" id="tv-msg">Toque aqui e depois no leitor</p><button class="tv-lk" id="tv-pin">Usar meu PIN</button>`);
+    const tenta = async () => { const m = $('#tv-msg'); if (!m) return; m.textContent = 'Lendo...'; m.className = 'tv-msg';
+      try { await navigator.credentials.get({publicKey: {challenge: tvRnd(32), allowCredentials: [{type: 'public-key', id: tvDeB64(c.cred)}], userVerification: 'required', timeout: 60000}});
+        m.textContent = 'É você! Abrindo...'; m.className = 'tv-msg ok'; setTimeout(fim, 400);
+      } catch(e){ if ($('#tv-msg')){ m.textContent = 'Não reconheci. Tente de novo ou use o PIN.'; m.className = 'tv-msg er'; } } };
+    $('#tv-dig').onclick = tenta; $('#tv-pin').onclick = () => pinTela();
+    setTimeout(tenta, 350);
+  };
+  if (c.cred) digTela(); else pinTela();
+}
+const tvLigada = () => CONFIG.modo === 'firebase' && tvLs('apTravaOff') !== '1';
+/* abre o painel só depois da digital/PIN; os pedidos nem são carregados antes disso */
+function abrirPainel(){ if (!tvLigada()) return iniciarPainel(); TV.ok = false; try { tvDestravar(iniciarPainel); } catch(e){ tvFechar(); iniciarPainel(); } }
+function tvTrancar(){ if (MODO === 'adm' && tvLigada() && !TV.aberta) tvDestravar(); }
+function tvVencida(){ const c = tvConf(); return Date.now() - TV.toque > ((c && c.min) || TV.min) * 60000; }
+['click', 'keydown', 'touchstart', 'mousemove', 'scroll'].forEach(ev => addEventListener(ev, () => { if (!TV.aberta) TV.toque = Date.now(); }, {passive: true}));
+setInterval(() => { if (TV.ok && !TV.aberta && tvVencida()) tvTrancar(); }, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden'){ if (!TV.aberta) TV.toque = Date.now(); }
+  else if (TV.ok && !TV.aberta && tvVencida()) tvTrancar();
+});
 
 /* ======== folha (janela) ======== */
 function folha(titulo, icone, cor, corpo, aoAbrir){
@@ -530,7 +661,7 @@ function telaLogin(){
     try { ok = fb ? await S.entrarAdmin($('#lg-em').value, $('#lg-pw').value) : await S.entrarAdmin(pin.value); } catch(e){ ok = false; }
     if (!ok){ toast('Acesso negado.'); if (pin){ pin.value = ''; pin.focus(); } return; }
     try { sessionStorage.setItem('aparat_adm', '1'); } catch(e){}
-    iniciarPainel(); };
+    abrirPainel(); };
 }
 function iniciarPainel(){ MODO = 'adm'; S.ouvirTodos(l => {
   LISTA = l.sort((a,b) => (b.enviadoEm||b.criadoEm) - (a.enviadoEm||a.criadoEm));
@@ -547,6 +678,7 @@ function telaPainel(){
   const NOMES = {novos:'Pedidos novos', abertos:'Esperando o cliente', emitindo:'Em emissão', emitidas:'Notas enviadas'};
   app.innerHTML = `<div class="wrap">${bannerDemo()}
   <div class="top"><img src="icone-aparat.png" alt="APARAT"><div class="t"><h1>Painel APARAT</h1><small>Notas fiscais avulsas</small></div>
+   ${CONFIG.modo === 'firebase' ? `<button class="round" id="b-trava" aria-label="Travar o painel" title="Travar o painel">${ic('i-lock')}</button>` : ''}
    <button class="round" id="b-sino" aria-label="Ativar avisos">${ic('i-bell')}${naoLidos ? `<span class="badge">${naoLidos}</span>` : ''}</button></div>
   <div class="grid">
    ${tile('t-novo','i-plus','#4f7cff','Novo cliente','Gerar link', 0)}
@@ -566,6 +698,7 @@ function telaPainel(){
   ['novos','abertos','emitindo','emitidas'].forEach(g => $('#t-' + g).onclick = () => { filtro = g; telaPainel(); });
   const ti = $('#t-inst'); if (ti) ti.onclick = instalar;
   $('#t-novo').onclick = folhaNovo; $('#t-cfg').onclick = folhaCfg; $('#t-docs').onclick = folhaListas;
+  if ($('#b-trava')) $('#b-trava').onclick = () => { TV.ok = true; tvTrancar(); };
   $('#b-sino').onclick = async () => { if (!('Notification' in window)) return toast('Este navegador não mostra avisos.'); const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Avisos ligados neste aparelho.' : 'Avisos bloqueados no navegador.'); bip(); };
   $$('.ped').forEach(b => b.onclick = () => folhaPedido(b.dataset.id));
 }
@@ -668,7 +801,7 @@ const msgPronta = p => `Olá, ${p.cliente.nome.split(' ')[0]}! Sua nota fiscal${
     return; }
   let adm = false; try { adm = sessionStorage.getItem('aparat_adm') === '1'; } catch(e){}
   const fu = CONFIG.modo === 'firebase' && Fire.auth && Fire.auth.currentUser;
-  if (CONFIG.modo === 'demo' ? adm : !!(fu && (fu.email || '').toLowerCase() === CONFIG.admin)) iniciarPainel(); else telaLogin();
+  if (CONFIG.modo === 'demo' ? adm : !!(fu && (fu.email || '').toLowerCase() === CONFIG.admin)) abrirPainel(); else telaLogin();
 })();
 }
 </script>
