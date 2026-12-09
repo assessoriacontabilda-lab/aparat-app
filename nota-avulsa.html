@@ -312,13 +312,30 @@ const instalado = () => { try { return matchMedia('(display-mode: standalone)').
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(() => {});
 function meuPedidoSalvo(){ try { return localStorage.getItem('aparat_avulsa_meu') || ''; } catch(e){ return ''; } }
 function guardarMeuPedido(id){ try { id ? localStorage.setItem('aparat_avulsa_meu', id) : localStorage.removeItem('aparat_avulsa_meu'); } catch(e){} }
+/* ao abrir o link no CELULAR, já oferece instalar o app (uma vez por visita; "Agora não" vale até fechar o navegador) */
+let CONVITE = false;
+function celular(){ const ua = navigator.userAgent; return /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); }
+function convidarInstalar(){
+  if (CONVITE || instalado() || !celular()) return; CONVITE = true;
+  try { if (sessionStorage.getItem('aparat_inst_nao') === '1') return; } catch(e){}
+  if ($('#ov') || $('#trava')) return;
+  folha('Instale o app', 'i-down', '#4f7cff', `<div style="text-align:center"><img src="icone-aparat.png" alt="" style="width:88px;height:88px;border-radius:22px;background:#fff;margin:4px auto 12px;display:block">
+    <p style="font-size:19px;margin:0 0 6px"><b>Tenha a APARAT na sua tela</b></p>
+    <p class="sub" style="margin:0 0 18px">Com um toque no ícone você acompanha ${MODO === 'adm' ? 'os pedidos' : 'seu pedido e baixa sua nota'}, sem precisar procurar o link.</p></div>
+    <button class="btn big" id="cv-sim">${ic('i-down')} Instalar o app</button>
+    <button class="tv-lk" id="cv-nao" style="display:block;margin:10px auto 0">Agora não</button>`, () => {
+      $('#cv-sim').onclick = () => { if (PROMPT_INST) fecharFolha(); instalar(); };
+      $('#cv-nao').onclick = () => { try { sessionStorage.setItem('aparat_inst_nao', '1'); } catch(e){} fecharFolha(); };
+    });
+}
 async function instalar(){
   if (PROMPT_INST){ const e = PROMPT_INST; PROMPT_INST = null; e.prompt(); try { await e.userChoice; } catch(x){} return; }
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const passos = ios ? ['Abra este link no Safari (o navegador da bússola).', 'Toque no botão Compartilhar (o quadrado com a seta para cima), embaixo da tela.', 'Role e toque em "Adicionar à Tela de Início".', 'Toque em "Adicionar". O ícone da APARAT aparece na sua tela.']
-    : android ? ['Abra este link no Chrome.', 'Toque nos três pontinhos ⋮ no canto de cima.', 'Toque em "Instalar app" ou "Adicionar à tela inicial".', 'Confirme. O ícone da APARAT aparece na sua tela.']
+    : android ? ['Se abriu pelo WhatsApp, toque primeiro em "Abrir no Chrome", aqui em cima.', 'No Chrome, toque nos três pontinhos ⋮ no canto de cima.', 'Toque em "Instalar app" ou "Adicionar à tela inicial".', 'Confirme. O ícone da APARAT aparece na sua tela.']
     : ['Abra este endereço no Chrome ou no Edge.', 'Clique no ícone de instalar, no fim da barra de endereço (um monitor com uma seta).', 'Se não aparecer: menu ⋮ → "Transmitir, salvar e compartilhar" → "Instalar página como app".', 'Clique em "Instalar". O app abre na própria janela e ganha atalho na área de trabalho.'];
-  folha('Instalar o app', 'i-down', '#4f7cff', `<p class="sub">${ios ? 'No iPhone' : android ? 'No Android' : 'No computador'}, siga estes passos:</p>
+  const chrome = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  folha('Instalar o app', 'i-down', '#4f7cff', `${android ? `<a class="btn big" href="${esc(chrome)}" style="margin-bottom:12px">Abrir no Chrome</a>` : ''}<p class="sub">${ios ? 'No iPhone' : android ? 'No Android' : 'No computador'}, siga estes passos:</p>
    <ul class="chk">${passos.map((t, i) => `<li><b class="bal" style="color:var(--azl);min-width:1.2em">${i + 1}</b><span>${esc(t)}</span></li>`).join('')}</ul>
    <p class="hint" style="margin-top:12px">Depois é só tocar no ícone da APARAT para abrir.</p>`);
 }
@@ -670,6 +687,7 @@ function iniciarPainel(){ MODO = 'adm'; S.ouvirTodos(l => {
   vistos = new Set(novos.map(p => p.id + p.enviadoEm));
   const nl = novos.filter(p => !p.lidoAdmin).length; document.title = (nl ? `(${nl}) ` : '') + 'Painel APARAT · Notas';
   if (!$('#ov') || !$('#ov').dataset.det) telaPainel();
+  setTimeout(convidarInstalar, 900);
 }); }
 function telaPainel(){
   const conta = g => LISTA.filter(p => GRUPOS[g].includes(p.status)).length, naoLidos = LISTA.filter(p => p.status === 'enviado' && !p.lidoAdmin).length;
@@ -797,7 +815,7 @@ const msgPronta = p => `Olá, ${p.cliente.nome.split(' ')[0]}! Sua nota fiscal${
       if (statusAnterior && statusAnterior !== 'emitida' && p.status === 'emitida') notificar('Sua nota fiscal está pronta!', 'Abra o app para baixar.');
       if (statusAnterior && statusAnterior !== 'correcao' && p.status === 'correcao') notificar('A APARAT pediu um ajuste', p.msgCorrecao || '');
       if (CONFIG.modo === 'firebase' && Fire.auth.currentUser && Fire.auth.currentUser.isAnonymous) guardarMeuPedido(p.id);
-      statusAnterior = p.status; P = p; if (!$('#ov')) telaCliente(); });
+      statusAnterior = p.status; P = p; if (!$('#ov')) telaCliente(); setTimeout(convidarInstalar, 900); });
     return; }
   let adm = false; try { adm = sessionStorage.getItem('aparat_adm') === '1'; } catch(e){}
   const fu = CONFIG.modo === 'firebase' && Fire.auth && Fire.auth.currentUser;

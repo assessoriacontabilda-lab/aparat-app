@@ -108,3 +108,7 @@ App separado, em ícones, para cliente avulso pedir nota (MEI serviço, ME servi
 - Trava do painel (09/12/2026): o painel da nota avulsa usa a MESMA trava do App APARAT (localStorage `apTrava_<uid24>`,
   mesmo hash do PIN, mesma digital WebAuthn): pede digital/PIN ao abrir, após 5 min parado, ao voltar do 2º plano e no
   cadeado do topo. 5 erros = sai e pede senha. Socorro: localStorage.apTravaOff='1'. Só no modo firebase (demo não trava).
+- Convite de instalar (09/12/2026, v4): ao abrir o link NO CELULAR (cliente ou painel, depois do PIN), abre sozinha a janela
+  "Instale o app" (`convidarInstalar()`), uma vez por visita; "Agora não" = sessionStorage `aparat_inst_nao` (volta na próxima
+  vez que abrir o link). Não aparece no PC nem com o app já instalado. No Android o passo a passo tem o botão "Abrir no Chrome"
+  (intent://...;package=com.android.chrome) para quem abriu pelo navegador do WhatsApp.
