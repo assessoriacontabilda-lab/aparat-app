@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07071a">
+<title>APARAT · Nota Fiscal Avulsa</title>
+<link rel="icon" href="icone-aparat.png">
+<link rel="apple-touch-icon" href="icone-aparat.png">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: claro e acolhedor, frases curtas, um passo por ícone
+   IDEA: um "envelope de pedido" — cada ícone é um documento que o cliente entrega
+   PICTURE: grade de ícones grandes com selo de OK, trilha de status no topo
+   COLOUR/TYPE: azul APARAT #4f7cff sobre noite #07071a (mesmo do app atual), Baloo 2
+   LAYOUT: coluna única no celular, grade de 3-4 ícones no computador */
+:root{--bg:#07071a;--card:#12122a;--card2:#1a1a35;--line:#26264e;--ink:#fff;--mut:#9aa3cc;
+--az:#4f7cff;--az2:#3a5bd9;--azl:#7fa0ff;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--roxo:#a78bfa}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3,.bal{font-family:'Baloo 2','Segoe UI',sans-serif;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+svg.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 120px}
+.top{display:flex;align-items:center;gap:12px;padding:18px 0}
+.top img{width:44px;height:44px;border-radius:12px;background:#fff}
+.top .t{flex:1}.top h1{font-size:22px}.top small{color:var(--mut);font-size:13px}
+.round{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:22px;cursor:pointer;position:relative}
+.badge{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;border-radius:20px;padding:1px 7px;min-width:22px;text-align:center}
+.demo{background:#2a2108;border:1px solid #5c4813;color:#ffd98a;border-radius:14px;padding:10px 14px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.demo button{background:none;border:1px solid #8a6d1d;color:#ffd98a;border-radius:10px;padding:4px 10px;cursor:pointer;font-size:13px}
+.hello{font-size:clamp(26px,5vw,38px);margin:6px 0 4px}
+.sub{color:var(--mut);margin-bottom:18px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:30px;padding:4px 12px;font-size:13px;color:var(--azl)}
+/* trilha de status */
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 10px;margin:16px 0 22px}
+.st{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:12px;color:var(--mut);position:relative}
+.st .d{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--card2);border:2px solid var(--line);z-index:1}
+.st.on .d{background:var(--az);border-color:var(--az);color:#fff}.st.on{color:#fff}
+.st.done .d{background:var(--ok);border-color:var(--ok);color:#fff}
+.st:not(:last-child)::after{content:"";position:absolute;top:22px;left:calc(50% + 24px);right:calc(-50% + 24px);height:2px;background:var(--line)}
+.st.done:not(:last-child)::after{background:var(--ok)}
+/* ícones */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer;position:relative;transition:transform .15s,border-color .15s;min-height:160px}
+.tile:hover{border-color:var(--az);transform:translateY(-2px)}
+.tile:focus-visible,.btn:focus-visible,.round:focus-visible{outline:3px solid var(--azl);outline-offset:2px}
+.tile .ib{width:70px;height:70px;border-radius:22px;display:grid;place-items:center;font-size:34px;color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.tile b{font-family:'Baloo 2';font-size:18px;line-height:1.15}
+.tile span{font-size:13px;color:var(--mut)}
+.tile .ok{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--ok);display:grid;place-items:center;font-size:16px;color:#fff}
+.tile .need{position:absolute;top:10px;right:10px;font-size:11px;background:#3a1f10;color:#ffb37a;border-radius:20px;padding:2px 8px}
+.tile .cnt{position:absolute;top:10px;right:10px;background:var(--bad);color:#fff;border-radius:20px;font-weight:700;font-size:14px;padding:1px 9px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:14px;border:0;background:var(--az);color:#fff;font-weight:600;cursor:pointer;font-size:16px;text-decoration:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.g{background:var(--card2);border:1px solid var(--line)}.btn.ok{background:var(--ok)}.btn.wa{background:#1fa855}.btn.bad{background:#5a1717;color:#ffb4b4}
+.btn.big{width:100%;min-height:60px;font-size:19px;border-radius:18px;font-family:'Baloo 2'}
+.send{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.send>div{max-width:980px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+.ready{background:linear-gradient(135deg,#0f3d24,#12122a);border-color:#1f7a45;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.ready .ib{width:64px;height:64px;border-radius:20px;background:var(--ok);display:grid;place-items:center;font-size:32px}
+.warnc{background:#2a1c08;border-color:#6b4a12}
+/* lista do painel */
+.sec{display:flex;align-items:center;justify-content:space-between;margin:26px 0 12px;gap:10px;flex-wrap:wrap}
+.sec h2{font-size:24px}
+.ped{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left}
+.ped:hover{border-color:var(--az)}
+.ped .ib{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:24px;color:#fff;flex:none}
+.ped .m{flex:1}.ped b{display:block}.ped small{color:var(--mut);font-size:13px}
+.ped .v{font-weight:700;white-space:nowrap}
+.ped.new{border-color:var(--az);box-shadow:0 0 0 1px var(--az)}
+.empty{color:var(--mut);text-align:center;padding:30px;border:1px dashed var(--line);border-radius:18px}
+/* folha (modal) */
+.ov{position:fixed;inset:0;background:rgba(3,3,12,.72);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fd .2s}
+.sh{background:#0e0e24;border:1px solid var(--line);border-radius:26px 26px 0 0;width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:0 18px 24px;animation:up .25s}
+@media(min-width:700px){.ov{align-items:center}.sh{border-radius:26px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}@keyframes fd{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.shh{position:sticky;top:0;background:#0e0e24;display:flex;align-items:center;gap:12px;padding:18px 0 12px;z-index:2}
+.shh .ib{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;color:#fff;flex:none}
+.shh h3{flex:1;font-size:22px}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px}
+input,select,textarea{width:100%;min-height:48px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;color:#fff}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--az);border-color:var(--az)}
+input:disabled,select:disabled,textarea:disabled{opacity:.75}
+.row{display:flex;gap:10px}.row>*{flex:1}.row .btn{flex:none}
+.r2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 10px}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.acts .btn{flex:1 1 180px}
+.kv{display:grid;grid-template-columns:9em 1fr;gap:6px 12px;font-size:15px}
+.kv dt{color:var(--mut)}.kv dd{overflow-wrap:anywhere}
+.cp{cursor:pointer;border-bottom:1px dashed var(--line)}.cp:hover{color:var(--azl)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.box h4{font-family:'Baloo 2';font-size:17px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.pix{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:#07071a;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere;max-height:90px;overflow:auto}
+#qr{background:#fff;padding:10px;border-radius:14px;width:fit-content;margin:10px auto}
+.prev{max-width:100%;max-height:340px;border-radius:12px;display:block;margin:10px auto;background:#fff}
+.chk{list-style:none}.chk li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.chk li svg{color:var(--ok);margin-top:4px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.types button{background:var(--card2);border:2px solid var(--line);border-radius:16px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+.types button svg{font-size:28px}.types button.sel{border-color:var(--az);background:#1b2250}
+table.it{width:100%;border-collapse:collapse;font-size:14px}table.it td{padding:4px 3px;vertical-align:top}table.it input{min-height:42px;padding:6px 8px;font-size:15px}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--az);border-radius:14px;padding:12px 18px;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:92vw;animation:fd .2s}
+.login{max-width:380px;margin:12vh auto 0;text-align:center}
+.login img{width:84px;height:84px;border-radius:22px;background:#fff;margin-bottom:14px}
+.pinr{display:flex;gap:10px;justify-content:center;margin:20px 0}.pinr input{width:56px;text-align:center;font-size:26px}
+@media(max-width:600px){.track{padding:14px 4px}.track .st small{font-size:11px;line-height:1.2}.st .d{width:38px;height:38px;font-size:18px}.st:not(:last-child)::after{top:19px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{min-height:150px}.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.7c2 .7 3.5 2.4 3.5 5.3"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-pix" viewBox="0 0 24 24"><path d="m12 2.5 4.2 4.2-4.2 4.2-4.2-4.2zM12 13.1l4.2 4.2-4.2 4.2-4.2-4.2zM6.7 7.8l4.2 4.2-4.2 4.2L2.5 12zM17.3 7.8l4.2 4.2-4.2 4.2-4.2-4.2z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3M9 10l1.5 1.5L13 9M9 16l1.5 1.5L13 15"/></symbol>
+<symbol id="i-wa" viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17.5v.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+</svg>
+<div id="app"><div class="login"><img src="icone-aparat.png" alt="APARAT"><p class="bal" style="font-size:20px">Carregando…</p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+/* ======== CONFIGURAÇÃO ========
+   modo 'demo'     → tudo fica neste navegador (para testar os dois lados)
+   modo 'firebase' → usa o mesmo Firebase do App APARAT (ver LEIA-ME) */
+const CONFIG = {
+  modo: (new URLSearchParams(location.search).get('demo') === '1' || location.protocol === 'file:') ? 'demo' : 'firebase',
+  admin: 'assessoriacontabil.da@gmail.com',
+  firebase: {
+    apiKey:"AIzaSyB5uHbMeK9OWUVYaaLv7oQr7NeHZDsVsMQ", authDomain:"aparat-contabilidade.firebaseapp.com",
+    projectId:"aparat-contabilidade", storageBucket:"aparat-contabilidade.firebasestorage.app",
+    messagingSenderId:"657898871170", appId:"1:657898871170:web:26cbb9c9eaf2929bddd79b"
+  },
+  colecao: 'notas_avulsas'
+};
+const CFG_PADRAO = {pixChave:'e140ad9c-8e55-4fa4-853c-ebbc3a18c3c3', pixNome:'APARAT CONTABILIDADE LTDA', pixCidade:'FRANCA',
+  taxa:{mei:50, me:80, nfe:100}, whatsEscritorio:'(16) 98869-9203', pin:'1234'};
+
+/* ======== utilidades ======== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic = (n, s='') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
+const dig = s => String(s || '').replace(/\D/g, '');
+const brl = n => (Number(n)||0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const num = s => { s = String(s ?? '').trim(); if (!s) return 0; if (s.includes(',')) s = s.replace(/\./g,'').replace(',', '.'); return Number(s) || 0; };
+const fmtV = n => (Number(n)||0).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+const maskDoc = v => { const d = dig(v).slice(0,14);
+  return d.length <= 11 ? d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')
+    : d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2'); };
+const maskTel = v => { const d = dig(v).slice(0,11); return d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3') : d.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3'); };
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const dataBR = s => s ? s.split('-').reverse().join('/') : '';
+const quando = t => { const m = Math.round((Date.now()-t)/60000); if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; const h = Math.round(m/60); if (h < 24) return `há ${h} h`; return new Date(t).toLocaleDateString('pt-BR'); };
+const novoId = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); return [...a].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); };
+const linkCliente = id => location.origin + location.pathname + '?p=' + id + (CONFIG.modo === 'demo' && location.protocol !== 'file:' ? '&demo=1' : '');
+function toast(msg, ms=3200){ const t = document.createElement('div'); t.className='toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+async function copiar(txt, msg='Copiado!'){ try { await navigator.clipboard.writeText(txt); toast(msg); } catch(e){ toast('Não deu para copiar. Selecione e copie manualmente.'); } }
+function abrirWa(tel, texto){ let d = dig(tel); if (d && !d.startsWith('55')) d = '55' + d;
+  const a = document.createElement('a'); a.href = 'https://wa.me/' + d + '?text=' + encodeURIComponent(texto); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function bip(){ try { const c = new (window.AudioContext||window.webkitAudioContext)(); [0, .18].forEach((t,i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = i ? 1046 : 784; g.gain.setValueAtTime(.18, c.currentTime+t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime+t+.3); o.connect(g).connect(c.destination); o.start(c.currentTime+t); o.stop(c.currentTime+t+.32); }); } catch(e){} }
+function notificar(titulo, corpo){ bip(); toast(titulo + ' — ' + corpo, 5000);
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification(titulo, {body: corpo, icon: 'icone-aparat.png'}); } catch(e){} }
+
+/* ======== tipos de nota e documentos ======== */
+const TIPOS = {
+  mei: {nome:'MEI · Serviço', sub:'NFS-e no Emissor Nacional', icon:'i-user', cor:'#4f7cff'},
+  me:  {nome:'ME · Serviço',  sub:'NFS-e no Emissor Nacional', icon:'i-building', cor:'#a78bfa'},
+  nfe: {nome:'NF-e 55 · Venda', sub:'Venda de mercadoria (modelo 55)', icon:'i-box', cor:'#f59e0b'}
+};
+const DOCS = {
+  mei: ['CNPJ do seu MEI e CPF do dono','Acesso ao Emissor Nacional (conta gov.br prata ou ouro do titular) — a APARAT combina com você, nunca digite senha aqui','Tomador (quem recebe a nota): CPF ou CNPJ, nome, e-mail, telefone e endereço completo (CEP, rua, número, complemento, bairro, cidade) — se for do exterior: NIF, país e endereço','O que foi feito: descrição do serviço, valor, data e cidade onde foi feito','Comprovante do PIX da taxa de emissão'],
+  me:  ['CNPJ da empresa e Inscrição Municipal','Acesso ao emissor (gov.br do responsável ou certificado digital) — a APARAT combina com você','Tomador: CPF ou CNPJ, nome, Inscrição Municipal (se for empresa), e-mail, telefone e endereço completo — se for do exterior: NIF, país e endereço','Descrição do serviço, valor, data, cidade onde foi feito e se o tomador vai reter ISS','Comprovante do PIX da taxa de emissão'],
+  nfe: ['CNPJ e Inscrição Estadual da empresa','Certificado digital A1 (ou acesso ao emissor) — a APARAT combina com você','Tipo de nota: venda, devolução (com a chave da nota original), remessa ou bonificação','Comprador: CPF ou CNPJ, nome, endereço, e-mail, se é consumidor final ou empresa e a Inscrição Estadual (se tiver)','Produtos: descrição, NCM (se souber), unidade, quantidade e valor','Frete (quem paga, transportadora, volumes e peso) e forma de pagamento','Comprovante do PIX da taxa de emissão']
+};
+const STATUS = {
+  aguardando_cliente: {t:'Aguardando o cliente', c:'#5b6190', i:'i-clock'},
+  correcao:  {t:'Correção pedida', c:'#d97706', i:'i-alert'},
+  enviado:   {t:'Novo pedido', c:'#4f7cff', i:'i-bell'},
+  emitindo:  {t:'Em emissão', c:'#8b5cf6', i:'i-gear'},
+  emitida:   {t:'Nota enviada', c:'#16a34a', i:'i-check'}
+};
+
+/* ======== PIX copia e cola (BR Code) ======== */
+function crc16(s){ let c = 0xFFFF; for (let i = 0; i < s.length; i++){ c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1; c &= 0xFFFF; } return c.toString(16).toUpperCase().padStart(4,'0'); }
+function pixPayload(chave, nome, cidade, valor, txid){
+  const f = (id, v) => id + String(v.length).padStart(2,'0') + v;
+  const limpa = (s, n) => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,'').toUpperCase().slice(0,n);
+  let p = f('00','01') + f('26', f('00','br.gov.bcb.pix') + f('01', chave)) + f('52','0000') + f('53','986');
+  if (valor > 0) p += f('54', Number(valor).toFixed(2));
+  p += f('58','BR') + f('59', limpa(nome,25)) + f('60', limpa(cidade,15)) + f('62', f('05', (limpa(txid,25).replace(/ /g,'')) || '***')) + '6304';
+  return p + crc16(p);
+}
+
+/* ======== armazenamento: demo (este navegador) ======== */
+const Demo = {
+  key: 'aparat_avulsa_demo_v1', subs: [],
+  ler(){ try { return JSON.parse(localStorage.getItem(this.key)) || {pedidos:{}, cfg:null}; } catch(e){ return {pedidos:{}, cfg:null}; } },
+  gravar(m){ try { localStorage.setItem(this.key, JSON.stringify(m)); } catch(e){ toast('Arquivo grande demais para o modo demonstração.'); throw e; } this.subs.forEach(f => f()); },
+  async iniciar(){ addEventListener('storage', e => { if (e.key === this.key) this.subs.forEach(f => f()); }); if (!localStorage.getItem(this.key)) this.semear(); },
+  ouvirTodos(cb){ const f = () => cb(Object.values(this.ler().pedidos)); this.subs.push(f); f(); },
+  ouvir(id, cb){ const f = () => cb(this.ler().pedidos[id] || null); this.subs.push(f); f(); },
+  async salvar(p){ const m = this.ler(); m.pedidos[p.id] = p; this.gravar(m); },
+  async excluir(id){ const m = this.ler(); delete m.pedidos[id]; this.gravar(m); },
+  async cfg(){ return Object.assign({}, CFG_PADRAO, this.ler().cfg || {}); },
+  async salvarCfg(c){ const m = this.ler(); m.cfg = c; this.gravar(m); },
+  async enviarArquivo(file){ const d = await arquivoDataURL(file); return {nome: file.name, tipo: d.tipo, url: d.url, ts: Date.now()}; },
+  async entrarAdmin(pin){ return pin === (await this.cfg()).pin; },
+  semear(){ const agora = Date.now();
+    const comp = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="420"><rect width="320" height="420" fill="#fff"/><text x="160" y="50" font-family="Arial" font-size="20" text-anchor="middle" fill="#0a7a3c">Pix enviado</text><text x="160" y="100" font-family="Arial" font-size="34" font-weight="bold" text-anchor="middle">R$ 50,00</text><text x="30" y="160" font-family="Arial" font-size="14" fill="#555">Para: APARAT CONTABILIDADE</text><text x="30" y="190" font-family="Arial" font-size="14" fill="#555">De: Maria Souza</text><text x="30" y="220" font-family="Arial" font-size="14" fill="#555">09/12/2026 09:41</text><text x="160" y="390" font-family="Arial" font-size="12" text-anchor="middle" fill="#999">comprovante de exemplo</text></svg>');
+    const m = {cfg:null, pedidos:{
+      exmaria1234567890ab: {id:'exmaria1234567890ab', criadoEm: agora-86400000, enviadoEm: agora-1800000, tipo:'mei', taxa:50, status:'enviado', lidoAdmin:false,
+        cliente:{nome:'Maria Souza (exemplo)', whats:'(16) 99999-0000'},
+        emit:{cnpj:'12.345.678/0001-90', razao:'MARIA SOUZA DESIGN', cpf:'123.456.789-09', acesso:'Já passei o acesso para a APARAT'},
+        tom:{doc:'98.765.432/0001-10', nome:'PADARIA BOM PÃO LTDA', email:'financeiro@bompao.com.br', cep:'14400-000', end:'Rua do Comércio', num:'120', bairro:'Centro', cidade:'Franca', uf:'SP'},
+        serv:{desc:'Criação de logotipo e cardápio digital', valor:1200, data:'2026-12-05', local:'Franca/SP', iss:'Não'}, itens:[],
+        comprov:{nome:'comprovante-pix.svg', tipo:'image/svg+xml', url: comp}, hist:[{t:agora-1800000, e:'Pedido enviado pelo cliente'}]},
+      exjoao1234567890abc: {id:'exjoao1234567890abc', criadoEm: agora-7200000, tipo:'nfe', taxa:100, status:'aguardando_cliente', lidoAdmin:true,
+        cliente:{nome:'João Lima (exemplo)', whats:'(16) 98888-1111'}, emit:{}, tom:{}, serv:{}, itens:[], hist:[{t:agora-7200000, e:'Link criado'}]}
+    }}; localStorage.setItem(this.key, JSON.stringify(m)); }
+};
+
+/* ======== armazenamento: Firebase (mesmo projeto do App APARAT) ======== */
+const Fire = {
+  db:null, st:null, auth:null,
+  async iniciar(){
+    const v = '10.12.2', base = `https://www.gstatic.com/firebasejs/${v}/`;
+    for (const s of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-storage-compat.js'])
+      await new Promise((ok, no) => { const e = document.createElement('script'); e.src = base + s; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+    firebase.initializeApp(CONFIG.firebase); this.db = firebase.firestore(); this.st = firebase.storage(); this.auth = firebase.auth();
+    await new Promise(ok => { const u = this.auth.onAuthStateChanged(x => { u(); ok(x); }); });
+    if (!this.auth.currentUser && new URLSearchParams(location.search).get('p')) await this.auth.signInAnonymously();
+  },
+  col(){ return this.db.collection(CONFIG.colecao); },
+  ouvirTodos(cb){ this.col().orderBy('criadoEm','desc').onSnapshot(s => cb(s.docs.map(d => d.data())), e => toast('Erro ao ler pedidos: ' + e.message)); },
+  ouvir(id, cb){ this.col().doc(id).onSnapshot(d => cb(d.exists ? d.data() : null), () => cb(null)); },
+  async salvar(p){ await this.col().doc(p.id).set(JSON.parse(JSON.stringify(p))); },
+  async excluir(id){ for (const k of ['comprovante','nota','xml']) { try { await this.col().doc(id).collection('arquivos').doc(k).delete(); } catch(e){} } await this.col().doc(id).delete(); },
+  async cfg(){ try { const d = await this.db.collection(CONFIG.colecao + '_config').doc('geral').get(); return Object.assign({}, CFG_PADRAO, d.exists ? d.data() : {}); } catch(e){ return {...CFG_PADRAO}; } },
+  async salvarCfg(c){ const x = {...c}; delete x.pin; await this.db.collection(CONFIG.colecao + '_config').doc('geral').set(x); },
+  /* o Storage pede o plano pago (402): o arquivo vai para o próprio Firestore, em notas_avulsas/{id}/arquivos/{tipo} */
+  async enviarArquivo(file, id, tipo){ const d = await arquivoDataURL(file), ts = Date.now();
+    await this.col().doc(id).collection('arquivos').doc(tipo).set({data: d.url, nome: file.name, tipo: d.tipo, ts});
+    return {nome: file.name, tipo: d.tipo, ref: tipo, ts}; },
+  async lerArquivo(id, ref){ const d = await this.col().doc(id).collection('arquivos').doc(ref).get(); return d.exists ? d.data().data : ''; },
+  async entrarAdmin(email, senha){ await this.auth.signInWithEmailAndPassword(email, senha);
+    if ((this.auth.currentUser.email || '').toLowerCase() !== CONFIG.admin){ await this.auth.signOut(); return false; } return true; }
+};
+const S = CONFIG.modo === 'firebase' ? Fire : Demo;
+const app = $('#app');
+const bannerDemo = () => CONFIG.modo === 'demo' ? `<div class="demo">${ic('i-alert')}<span style="flex:1">Modo demonstração: os dados ficam só neste navegador. Os pedidos de Maria e João são exemplos.</span><button id="dm-reset">Recomeçar demonstração</button></div>` : '';
+function ligarDemo(){ const b = $('#dm-reset'); if (b) b.onclick = () => { localStorage.removeItem(Demo.key); Demo.semear(); location.reload(); }; }
+
+/* ======== arquivos (comprovante, nota, XML) ======== */
+async function arquivoDataURL(file){
+  let url = '', tipo = file.type || 'application/octet-stream';
+  if (/^image\//.test(tipo) && tipo !== 'image/svg+xml') { try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      url = c.toDataURL('image/jpeg', 0.75); tipo = 'image/jpeg'; } catch(e){ url = ''; } }
+  if (!url) url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  if (url.length > 950000) throw new Error('Arquivo grande demais: o limite é 700 KB. Para comprovante, mande um print da tela.');
+  return {url, tipo};
+}
+const ARQ = {};
+async function arqURL(p, a){ const k = [p.id, a.ref || '', a.nome, a.ts || (a.url || '').length].join('|'); if (ARQ[k]) return ARQ[k];
+  const data = a.url || (a.ref && S.lerArquivo ? await S.lerArquivo(p.id, a.ref) : ''); if (!data) return '';
+  if (!data.startsWith('data:')) return data; return ARQ[k] = URL.createObjectURL(await (await fetch(data)).blob()); }
+function preencherArqs(root, p){ if (!root || !p) return; root.querySelectorAll('[data-arq]').forEach(el => { const a = p[el.dataset.arq]; if (!a) return;
+  arqURL(p, a).then(u => { if (!u) return; if (el.tagName === 'IMG') el.src = u; else el.href = u; }).catch(() => {}); }); }
+
+/* ======== folha (janela) ======== */
+function folha(titulo, icone, cor, corpo, aoAbrir){
+  fecharFolha(); const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov';
+  ov.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="${esc(titulo)}"><div class="shh"><div class="ib" style="background:${cor}">${ic(icone)}</div><h3>${esc(titulo)}</h3><button class="round" id="sh-x" aria-label="Fechar">${ic('i-x')}</button></div>${corpo}</div>`;
+  document.body.appendChild(ov); ov.addEventListener('click', e => { if (e.target === ov) fecharFolha(); });
+  $('#sh-x').onclick = fecharFolha; document.addEventListener('keydown', escFolha); aoAbrir && aoAbrir(ov.firstChild);
+}
+function escFolha(e){ if (e.key === 'Escape') fecharFolha(); }
+let MODO = null;
+function fecharFolha(){ const o = $('#ov'); document.removeEventListener('keydown', escFolha); if (!o) return; o.remove(); if (MODO === 'cli' && P) telaCliente(); else if (MODO === 'adm') telaPainel(); }
+const campo = (id, rot, val, extra='') => `<div><label for="${id}">${rot}</label><input id="${id}" value="${esc(val)}" ${extra}></div>`;
+
+async function buscarCNPJ(cnpj){ const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + dig(cnpj)); if (!r.ok) throw 0; return r.json(); }
+async function buscarCEP(cep){ const r = await fetch('https://brasilapi.com.br/api/cep/v1/' + dig(cep)); if (!r.ok) throw 0; return r.json(); }
+
+/* ================= ÁREA DO CLIENTE ================= */
+let P = null, CFG = null, statusAnterior = null;
+function completo(p){
+  const e = p.emit || {}, t = p.tom || {}, s = p.serv || {};
+  const okE = dig(e.cnpj).length === 14 && !!e.razao && (p.tipo !== 'nfe' || !!e.ie) && (p.tipo !== 'mei' || dig(e.cpf).length === 11) && (p.tipo !== 'me' || !!e.im);
+  const okT = faltaTom(p).length === 0;
+  const okS = p.tipo === 'nfe' ? (p.itens||[]).length > 0 && p.itens.every(i => i.desc && num(i.qtd) > 0 && num(i.vu) > 0) && !!s.nat && (s.nat !== 'Devolução' || dig(s.chaveRef).length === 44)
+    : !!s.desc && num(s.valor) > 0 && !!s.data && !!s.local;
+  const okP = !!(p.comprov && (p.comprov.url || p.comprov.ref));
+  return {okE, okT, okS, okP, tudo: okE && okT && okS && okP};
+}
+const travado = p => ['enviado','emitindo','emitida'].includes(p.status);
+async function salvarP(muda){ Object.assign(P, muda); await S.salvar(P); }
+
+function telaCliente(){
+  const p = P, c = completo(p), T = TIPOS[p.tipo], tr = travado(p);
+  const passos = [['i-list','Dados', c.okE && c.okT && c.okS], ['i-pix','Pagamento', c.okP], ['i-send','Enviado', tr], ['i-gear','Emitindo', ['emitindo','emitida'].includes(p.status)], ['i-check','Nota pronta', p.status === 'emitida']];
+  const atual = passos.findIndex(x => !x[2]);
+  const tile = (id, icone, cor, nome, sub, ok) => `<button class="tile" id="${id}"><div class="ib" style="background:${cor}">${ic(icone)}</div><b>${nome}</b><span>${sub}</span>${ok === true ? `<div class="ok">${ic('i-check')}</div>` : ok === false ? '<div class="need">Falta</div>' : ''}</button>`;
+  app.innerHTML = `<div class="wrap">${bannerDemo()}
+  <div class="top"><img src="icone-aparat.png" alt="APARAT"><div class="t"><h1>APARAT Contabilidade</h1><small>Pedido de nota fiscal</small></div></div>
+  <h2 class="hello">Olá, ${esc(p.cliente.nome.split(' ')[0])}!</h2>
+  <p class="sub">${p.status === 'emitida' ? 'Sua nota fiscal está pronta para baixar.' : tr ? 'Recebemos seu pedido. Acompanhe por aqui.' : 'Toque em cada ícone e preencha. Quando todos tiverem o ✓, envie.'}</p>
+  <span class="chip">${ic(T.icon)} ${T.nome} · ${T.sub}</span>
+  <div class="track">${passos.map((x,i) => `<div class="st ${x[2] ? 'done' : i === atual ? 'on' : ''}"><div class="d">${ic(x[2] ? 'i-check' : x[0])}</div><small>${x[1]}</small></div>`).join('')}</div>
+  ${p.status === 'emitida' && p.nota ? `<div class="card ready"><div class="ib">${ic('i-check')}</div><div style="flex:1 1 200px"><h3 class="bal" style="font-size:24px">Sua nota está pronta!</h3><p class="sub" style="margin:4px 0 0">Nota nº ${esc(p.nota.numero || '—')} · ${brl(p.tipo === 'nfe' ? totalItens(p) : p.serv.valor)}</p></div>
+     <div class="acts" style="margin:0;flex:1 1 220px"><a class="btn ok" href="#" data-arq="nota" target="_blank" rel="noopener" download="${esc(p.nota.nome)}">${ic('i-down')} Baixar PDF</a>${p.xml ? `<a class="btn g" href="#" data-arq="xml" target="_blank" rel="noopener" download="${esc(p.xml.nome)}">${ic('i-down')} XML</a>` : ''}</div></div>` : ''}
+  ${p.status === 'correcao' ? `<div class="card warnc"><h3 class="bal" style="font-size:20px;display:flex;gap:8px;align-items:center">${ic('i-alert')} A APARAT pediu um ajuste</h3><p style="margin-top:6px">${esc(p.msgCorrecao || '')}</p><p class="hint">Corrija o ícone indicado e envie de novo.</p></div>` : ''}
+  ${p.status === 'enviado' ? `<div class="card"><h3 class="bal" style="font-size:20px">Pedido recebido ${ic('i-check')}</h3><p class="sub" style="margin:4px 0 0">A APARAT já foi avisada. Você recebe a nota aqui e uma mensagem no WhatsApp.</p></div>` : ''}
+  ${p.status === 'emitindo' ? `<div class="card"><h3 class="bal" style="font-size:20px">Pagamento confirmado, nota em emissão</h3><p class="sub" style="margin:4px 0 0">Assim que sair, ela aparece aqui.</p></div>` : ''}
+  <div class="grid">
+   ${tile('t-emit','i-building','#4f7cff','Sua empresa','CNPJ e acesso', c.okE)}
+   ${tile('t-tom','i-users','#0ea5e9','Tomador','Quem recebe a nota', c.okT)}
+   ${p.tipo === 'nfe' ? tile('t-serv','i-box','#f59e0b','Produtos','Itens, frete', c.okS) : tile('t-serv','i-file','#8b5cf6','O serviço','O que, quanto, quando', c.okS)}
+   ${tile('t-pix','i-pix','#14b8a6','Pagamento PIX', brl(p.taxa) + ' + comprovante', c.okP)}
+   ${tile('t-docs','i-list','#64748b','Lista de documentos','O que você precisa', null)}
+   ${tile('t-wa','i-wa','#1fa855','Falar com a APARAT','WhatsApp', null)}
+  </div></div>
+  ${tr ? '' : `<div class="send"><div><button class="btn big" id="b-env" ${c.tudo ? '' : 'disabled'}>${ic('i-send')} ${c.tudo ? 'Enviar pedido para a APARAT' : 'Preencha os ícones com "Falta"'}</button></div></div>`}`;
+  ligarDemo();
+  preencherArqs(app, p);
+  $('#t-emit').onclick = folhaEmit; $('#t-tom').onclick = folhaTom; $('#t-serv').onclick = p.tipo === 'nfe' ? folhaProd : folhaServ;
+  $('#t-pix').onclick = folhaPix; $('#t-docs').onclick = () => folhaDocs(p.tipo);
+  $('#t-wa').onclick = () => CFG.whatsEscritorio ? abrirWa(CFG.whatsEscritorio, `Olá! Sou ${p.cliente.nome}, sobre meu pedido de nota fiscal.`) : toast('O WhatsApp do escritório ainda não foi cadastrado.');
+  const be = $('#b-env'); if (be) be.onclick = async () => { be.disabled = true;
+    await salvarP({status:'enviado', enviadoEm: Date.now(), lidoAdmin:false, hist:[...(P.hist||[]), {t:Date.now(), e: P.status === 'correcao' ? 'Cliente reenviou com correção' : 'Pedido enviado pelo cliente'}]});
+    toast('Pedido enviado! A APARAT já foi avisada.'); };
+}
+const totalItens = p => (p.itens||[]).reduce((a,i) => a + num(i.qtd)*num(i.vu), 0);
+const rodapeForm = p => travado(p) ? `<p class="hint" style="margin-top:16px">${ic('i-lock')} Pedido enviado: para mudar algo, fale com a APARAT.</p>` : `<div class="acts"><button class="btn big" id="f-ok">${ic('i-check')} Salvar</button></div>`;
+function travar(el){ if (travado(P)) el.querySelectorAll('input,select,textarea,.bx').forEach(x => x.disabled = true); }
+
+function folhaEmit(){ const e = P.emit || {}, t = P.tipo;
+  folha('Sua empresa','i-building','#4f7cff', `
+   <label for="e-cnpj">CNPJ da sua empresa</label><div class="row"><input id="e-cnpj" inputmode="numeric" value="${esc(e.cnpj)}" placeholder="00.000.000/0000-00"><button class="btn g bx" id="e-bus">${ic('i-search')} Buscar</button></div>
+   <p class="hint">Buscamos o nome na Receita para você.</p>
+   ${campo('e-raz','Razão social', e.razao)}
+   ${t !== 'nfe' ? campo('e-cpf', t === 'mei' ? 'CPF do dono do MEI (para entrar no Emissor Nacional)' : 'CPF do responsável (se o acesso for por gov.br)', e.cpf, 'inputmode="numeric" placeholder="000.000.000-00"') : ''}
+   ${t === 'me' ? campo('e-im','Inscrição Municipal', e.im) : ''}${t === 'nfe' ? campo('e-ie','Inscrição Estadual', e.ie) : ''}
+   <label for="e-ac">Como a APARAT vai acessar seu emissor?</label>
+   <select id="e-ac">${['Já passei o acesso para a APARAT','A APARAT me liga e eu libero na hora', t === 'nfe' ? 'Vou mandar o certificado digital A1' : 'Tenho certificado digital','Não sei, preciso de ajuda'].map(o => `<option ${o === e.acesso ? 'selected' : ''}>${o}</option>`).join('')}</select>
+   <p class="hint">${ic('i-lock')} Nunca escreva senha neste app.</p>${rodapeForm(P)}`, el => {
+    const cn = $('#e-cnpj'); cn.oninput = () => cn.value = maskDoc(cn.value); travar(el);
+    const cpf = $('#e-cpf'); if (cpf) cpf.oninput = () => cpf.value = maskDoc(dig(cpf.value).slice(0,11));
+    $('#e-bus').onclick = async () => { if (dig(cn.value).length !== 14) return toast('Digite os 14 números do CNPJ.');
+      try { const r = await buscarCNPJ(cn.value); $('#e-raz').value = r.razao_social || ''; toast('Achamos: ' + (r.razao_social || '')); } catch(x){ toast('Não achamos esse CNPJ. Confira os números.'); } };
+    const ok = $('#f-ok'); if (ok) ok.onclick = async () => { await salvarP({emit:{cnpj: cn.value, razao: $('#e-raz').value.trim(), cpf: $('#e-cpf')?.value || '', im: $('#e-im')?.value.trim() || '', ie: $('#e-ie')?.value.trim() || '', acesso: $('#e-ac').value}}); fecharFolha(); toast('Salvo!'); };
+  }); }
+
+function folhaTom(){ const t = P.tom || {}; let ext = !!t.ext; const serv = P.tipo !== 'nfe';
+  folha('Tomador · quem recebe a nota','i-users','#0ea5e9', `
+   <label>Onde fica quem recebe a nota?</label>
+   <div class="types" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="bx ${ext ? '' : 'sel'}" data-ext="0">${ic('i-building', 'style="color:#0ea5e9"')}<b>No Brasil</b></button><button class="bx ${ext ? 'sel' : ''}" data-ext="1">${ic('i-send', 'style="color:#0ea5e9"')}<b>No exterior</b></button></div>
+   <div id="t-br" ${ext ? 'hidden' : ''}>
+    <label for="t-doc">CPF ou CNPJ</label><div class="row"><input id="t-doc" inputmode="numeric" value="${esc(t.ext ? '' : t.doc)}"><button class="btn g bx" id="t-bus">${ic('i-search')} Buscar</button></div>
+    <p class="hint">Com CNPJ, o nome e o endereço vêm da Receita.</p>
+   </div>
+   <div id="t-ex" ${ext ? '' : 'hidden'}>
+    ${campo('t-nif','NIF / Tax ID (número fiscal no país dele; se não tiver, deixe em branco)', t.nif)}
+    ${campo('t-pais','País', t.pais)}
+   </div>
+   ${campo('t-nome','Nome completo ou razão social', t.nome)}
+   ${campo('t-mail','E-mail (a nota vai para ele)', t.email, 'type="email" inputmode="email"')}
+   ${campo('t-tel','Telefone', t.tel, 'inputmode="tel"')}
+   <div id="t-br2" ${ext ? 'hidden' : ''}>
+    ${serv ? campo('t-im','Inscrição Municipal do tomador (só se for empresa e você souber)', t.im) : ''}
+    ${!serv ? `<label for="t-comp">Quem está comprando?</label><select id="t-comp"><option value="">Escolha…</option>${['Pessoa física (consumidor final)','Empresa com Inscrição Estadual (revende ou industrializa)','Empresa sem Inscrição Estadual / isenta (uso próprio)'].map(o => `<option ${o === t.comp ? 'selected' : ''}>${o}</option>`).join('')}</select>${campo('t-ie','Inscrição Estadual do comprador (se tiver)', t.ie)}` : ''}
+    <label for="t-cep">CEP</label><div class="row"><input id="t-cep" inputmode="numeric" value="${esc(t.ext ? '' : t.cep)}"><button class="btn g bx" id="t-bc">${ic('i-search')} CEP</button></div>
+    ${campo('t-end','Rua / avenida', t.ext ? '' : t.end)}
+    <div class="r2">${campo('t-num','Número', t.num)}${campo('t-compl','Complemento', t.compl, 'placeholder="Sala, apto…"')}</div>
+    <div class="r2">${campo('t-bai','Bairro', t.bairro)}${campo('t-cid','Cidade', t.ext ? '' : t.cidade)}</div>
+    ${campo('t-uf','UF', t.ext ? '' : t.uf, 'maxlength="2"')}
+   </div>
+   <div id="t-ex2" ${ext ? '' : 'hidden'}>
+    ${campo('t-endx','Endereço (rua e número)', t.ext ? t.end : '')}
+    <div class="r2">${campo('t-cidx','Cidade', t.ext ? t.cidade : '')}${campo('t-ufx','Estado / província', t.ext ? t.uf : '')}</div>
+    ${campo('t-cepx','Código postal (ZIP)', t.ext ? t.cep : '')}
+   </div>${rodapeForm(P)}`, el => {
+    const d = $('#t-doc'); d.oninput = () => d.value = maskDoc(d.value);
+    $('#t-tel').oninput = e => e.target.value = ext ? e.target.value : maskTel(e.target.value);
+    const cep = $('#t-cep'); cep.oninput = () => cep.value = dig(cep.value).slice(0,8).replace(/(\d{5})(\d)/,'$1-$2');
+    el.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { ext = b.dataset.ext === '1';
+      el.querySelectorAll('[data-ext]').forEach(x => x.classList.toggle('sel', x === b));
+      ['#t-br','#t-br2'].forEach(s => $(s).hidden = ext); ['#t-ex','#t-ex2'].forEach(s => $(s).hidden = !ext); });
+    travar(el);
+    const poe = (id, v) => { if (v) $(id).value = v; };
+    $('#t-bus').onclick = async () => { if (dig(d.value).length !== 14) return toast('A busca automática é só para CNPJ. Para CPF, preencha à mão.');
+      try { const r = await buscarCNPJ(d.value); poe('#t-nome', r.razao_social); poe('#t-mail', (r.email||'').toLowerCase()); poe('#t-tel', r.ddd_telefone_1 ? maskTel(r.ddd_telefone_1) : ''); poe('#t-cep', String(r.cep||'').replace(/(\d{5})(\d)/,'$1-$2'));
+        poe('#t-end', [r.descricao_tipo_de_logradouro, r.logradouro].filter(Boolean).join(' ')); poe('#t-num', r.numero); poe('#t-compl', r.complemento); poe('#t-bai', r.bairro); poe('#t-cid', r.municipio); poe('#t-uf', r.uf); toast('Dados preenchidos pela Receita. Confira.'); }
+      catch(x){ toast('Não achamos esse CNPJ.'); } };
+    $('#t-bc').onclick = async () => { try { const r = await buscarCEP(cep.value); poe('#t-end', r.street); poe('#t-bai', r.neighborhood); poe('#t-cid', r.city); poe('#t-uf', r.state); } catch(x){ toast('CEP não encontrado.'); } };
+    const ok = $('#f-ok'); if (ok) ok.onclick = async () => { const v = s => ($(s)?.value || '').trim();
+      const tom = ext ? {ext:true, nif:v('#t-nif'), pais:v('#t-pais'), nome:v('#t-nome'), email:v('#t-mail'), tel:v('#t-tel'), end:v('#t-endx'), cidade:v('#t-cidx'), uf:v('#t-ufx'), cep:v('#t-cepx')}
+        : {ext:false, doc:d.value, im:v('#t-im'), nome:v('#t-nome'), email:v('#t-mail'), tel:v('#t-tel'), comp:v('#t-comp'), ie:v('#t-ie'), cep:cep.value, end:v('#t-end'), num:v('#t-num'), compl:v('#t-compl'), bairro:v('#t-bai'), cidade:v('#t-cid'), uf:v('#t-uf').toUpperCase()};
+      await salvarP({tom}); const f = faltaTom(P); fecharFolha(); toast(f.length ? 'Salvo, mas ainda falta: ' + f.join(', ') : 'Salvo!', f.length ? 5000 : 3200); };
+  }); }
+function faltaTom(p){ const t = p.tom || {}, f = [];
+  if (t.ext){ if (!t.nome) f.push('nome'); if (!t.pais) f.push('país'); if (!t.end) f.push('endereço'); if (!t.cidade) f.push('cidade'); return f; }
+  if (![11,14].includes(dig(t.doc).length)) f.push('CPF ou CNPJ'); if (!t.nome) f.push('nome'); if (!t.email) f.push('e-mail');
+  if (!t.end) f.push('rua'); if (!t.num) f.push('número'); if (!t.cidade) f.push('cidade'); if (!t.uf) f.push('UF');
+  if (p.tipo === 'nfe' && !t.comp) f.push('quem está comprando'); return f; }
+
+function folhaServ(){ const s = P.serv || {};
+  folha('O serviço','i-file','#8b5cf6', `
+   <label for="s-desc">O que você fez? (vai escrito na nota)</label><textarea id="s-desc" placeholder="Ex.: Manutenção de ar-condicionado na loja do cliente">${esc(s.desc)}</textarea>
+   <div class="r2">${campo('s-val','Valor da nota (R$)', s.valor ? fmtV(s.valor) : '', 'inputmode="decimal" placeholder="0,00"')}${campo('s-dat','Data do serviço', s.data || hoje(), 'type="date"')}</div>
+   ${campo('s-loc','Cidade/UF onde o serviço foi feito', s.local || [(P.tom||{}).cidade, (P.tom||{}).uf].filter(Boolean).join('/'), 'placeholder="Ex.: Franca/SP"')}
+   <p class="hint">Se foi online ou no seu escritório, coloque a sua cidade.</p>
+   ${P.tipo === 'me' ? `<label for="s-iss">O tomador vai reter o ISS?</label><select id="s-iss">${['Não','Sim','Não sei'].map(o => `<option ${o === s.iss ? 'selected' : ''}>${o}</option>`).join('')}</select>` : ''}
+   <label for="s-obs">Recado para a APARAT (opcional)</label><textarea id="s-obs">${esc(s.obs)}</textarea>${rodapeForm(P)}`, el => { travar(el);
+    const ok = $('#f-ok'); if (ok) ok.onclick = async () => { const v = num($('#s-val').value); if (!(v > 0)) return toast('Informe o valor da nota.');
+      if (!$('#s-loc').value.trim()) return toast('Informe a cidade onde o serviço foi feito.');
+      await salvarP({serv:{desc:$('#s-desc').value.trim(), valor:v, data:$('#s-dat').value, local:$('#s-loc').value.trim(), iss:$('#s-iss')?.value||'', obs:$('#s-obs').value.trim()}}); fecharFolha(); toast('Salvo!'); };
+  }); }
+
+function folhaProd(){ const s = P.serv || {}; let itens = (P.itens && P.itens.length) ? P.itens.map(x => ({...x})) : [{desc:'',ncm:'',un:'UN',qtd:'1',vu:''}];
+  const linhas = () => itens.map((x,i) => `<tr><td colspan="4"><input data-i="${i}" data-k="desc" value="${esc(x.desc)}" placeholder="Produto ${i+1}" aria-label="Descrição do produto ${i+1}"></td><td rowspan="2"><button class="round bx" data-del="${i}" aria-label="Remover">${ic('i-trash')}</button></td></tr>
+    <tr><td><input data-i="${i}" data-k="ncm" value="${esc(x.ncm)}" placeholder="NCM" inputmode="numeric" aria-label="NCM"></td><td><input data-i="${i}" data-k="un" value="${esc(x.un)}" placeholder="UN" aria-label="Unidade"></td><td><input data-i="${i}" data-k="qtd" value="${esc(x.qtd)}" placeholder="Qtd" inputmode="decimal" aria-label="Quantidade"></td><td><input data-i="${i}" data-k="vu" value="${esc(x.vu)}" placeholder="Valor un." inputmode="decimal" aria-label="Valor unitário"></td></tr>`).join('');
+  folha('Produtos da nota','i-box','#f59e0b', `
+   <label for="p-nat">Que tipo de nota é?</label><select id="p-nat"><option value="">Escolha…</option>${['Venda','Devolução','Remessa (conserto, demonstração, consignação)','Bonificação ou brinde','Outra (explico no recado)'].map(o => `<option ${o === s.nat ? 'selected' : ''}>${o}</option>`).join('')}</select>
+   <div id="p-refw" ${s.nat === 'Devolução' ? '' : 'hidden'}>${campo('p-ref','Chave da nota que está sendo devolvida (44 números)', s.chaveRef, 'inputmode="numeric"')}</div>
+   <label style="margin-top:16px">Produtos (descrição, NCM se souber, unidade, quantidade e valor unitário)</label>
+   <table class="it"><tbody id="p-tb">${linhas()}</tbody></table>
+   <button class="btn g bx" id="p-add" style="margin-top:8px">${ic('i-plus')} Adicionar produto</button>
+   <p class="bal" style="font-size:20px;margin-top:12px">Total: <span id="p-tot">${brl(totalItens({itens}))}</span></p>
+   <label for="p-fr">Frete</label><select id="p-fr">${['Sem frete','Por conta de quem vende','Por conta de quem compra'].map(o => `<option ${o === s.frete ? 'selected' : ''}>${o}</option>`).join('')}</select>
+   <div id="p-trw" ${!s.frete || s.frete === 'Sem frete' ? 'hidden' : ''}>${campo('p-tr','Transportadora (nome ou CNPJ) ou placa do veículo', s.transp)}
+    <div class="r2">${campo('p-vol','Quantidade de volumes', s.vol, 'inputmode="numeric"')}${campo('p-pes','Peso total (kg)', s.peso, 'inputmode="decimal"')}</div></div>
+   <label for="p-pg">Forma de pagamento da venda</label><select id="p-pg">${['À vista (PIX/dinheiro)','Boleto','Cartão','A prazo'].map(o => `<option ${o === s.pag ? 'selected' : ''}>${o}</option>`).join('')}</select>
+   ${campo('p-dat','Data da venda', s.data || hoje(), 'type="date"')}
+   <label for="p-obs">Recado para a APARAT (opcional)</label><textarea id="p-obs">${esc(s.obs)}</textarea>${rodapeForm(P)}`, el => {
+    const tb = $('#p-tb'), tot = () => $('#p-tot').textContent = brl(totalItens({itens}));
+    const liga = () => { tb.querySelectorAll('input').forEach(x => x.oninput = () => { itens[x.dataset.i][x.dataset.k] = x.value; tot(); });
+      tb.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { itens.splice(+b.dataset.del, 1); if (!itens.length) itens.push({desc:'',ncm:'',un:'UN',qtd:'1',vu:''}); tb.innerHTML = linhas(); liga(); tot(); }); travar(el); };
+    liga(); $('#p-add').onclick = () => { itens.push({desc:'',ncm:'',un:'UN',qtd:'1',vu:''}); tb.innerHTML = linhas(); liga(); };
+    $('#p-nat').onchange = () => $('#p-refw').hidden = $('#p-nat').value !== 'Devolução';
+    $('#p-fr').onchange = () => $('#p-trw').hidden = $('#p-fr').value === 'Sem frete';
+    const ok = $('#f-ok'); if (ok) ok.onclick = async () => { const v = itens.filter(i => i.desc.trim()), nat = $('#p-nat').value;
+      if (!nat) return toast('Escolha o tipo de nota (venda, devolução…).');
+      if (nat === 'Devolução' && dig($('#p-ref').value).length !== 44) return toast('A chave da nota devolvida tem 44 números.');
+      if (!v.length || v.some(i => !(num(i.qtd) > 0 && num(i.vu) > 0))) return toast('Cada produto precisa de quantidade e valor.');
+      const comFrete = $('#p-fr').value !== 'Sem frete';
+      await salvarP({itens: v, serv:{nat, chaveRef: nat === 'Devolução' ? dig($('#p-ref').value) : '', frete:$('#p-fr').value, transp: comFrete ? $('#p-tr').value.trim() : '', vol: comFrete ? $('#p-vol').value.trim() : '', peso: comFrete ? $('#p-pes').value.trim() : '', pag:$('#p-pg').value, data:$('#p-dat').value, obs:$('#p-obs').value.trim()}}); fecharFolha(); toast('Salvo!'); };
+  }); }
+
+function folhaPix(){ const cp = P.comprov, pay = pixPayload(CFG.pixChave, CFG.pixNome, CFG.pixCidade, P.taxa, 'NF' + P.id.slice(0,10));
+  folha('Pagamento PIX','i-pix','#14b8a6', `
+   <p>Taxa de emissão: <b class="bal" style="font-size:26px">${brl(P.taxa)}</b></p>
+   <p class="hint">Recebedor: ${esc(CFG.pixNome)} · chave ${esc(CFG.pixChave)}</p>
+   <div id="qr"></div>
+   <div class="pix" id="pix-txt">${esc(pay)}</div>
+   <div class="acts" style="margin-top:10px"><button class="btn" id="pix-cp">${ic('i-copy')} Copiar PIX copia e cola</button></div>
+   <div class="box"><h4>${ic('i-up')} Comprovante do PIX</h4>
+    ${cp ? (cp.tipo.startsWith('image') ? `<img class="prev" data-arq="comprov" alt="Comprovante enviado">` : `<p>${ic('i-file')} ${esc(cp.nome)}</p>`) : '<p class="hint">Depois de pagar, tire um print ou salve o PDF do comprovante e envie aqui.</p>'}
+    ${travado(P) ? '' : `<label class="btn g" style="margin-top:10px;width:100%;color:#fff" for="pix-f">${ic('i-up')} ${cp ? 'Trocar comprovante' : 'Enviar comprovante'}</label><input type="file" id="pix-f" accept="image/*,application/pdf" style="display:none">`}
+   </div>`, () => {
+    try { if (window.QRCode) new QRCode($('#qr'), {text: pay, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M}); else $('#qr').remove(); } catch(e){ $('#qr').remove(); }
+    preencherArqs($('#ov'), P);
+    $('#pix-cp').onclick = () => copiar(pay, 'PIX copiado! Cole no app do seu banco.');
+    const f = $('#pix-f'); if (f) f.onchange = async () => { const file = f.files[0]; if (!file) return; toast('Enviando comprovante…');
+      try { const a = await S.enviarArquivo(file, P.id, 'comprovante'); await salvarP({comprov: a}); folhaPix(); toast('Comprovante recebido!'); } catch(e){ toast(e.message || 'Falha ao enviar.'); } };
+  }); }
+
+function folhaDocs(tipo, extra=''){ folha('Lista de documentos','i-list','#64748b', `<p class="sub">${esc(TIPOS[tipo].nome)} — ${esc(TIPOS[tipo].sub)}</p><ul class="chk">${DOCS[tipo].map(d => `<li>${ic('i-check')}<span>${esc(d)}</span></li>`).join('')}</ul>${extra}`); }
+
+/* ================= PAINEL DO ESCRITÓRIO ================= */
+let LISTA = [], filtro = 'novos', vistos = null;
+const GRUPOS = {novos: ['enviado'], abertos: ['aguardando_cliente','correcao'], emitindo: ['emitindo'], emitidas: ['emitida']};
+function telaLogin(){
+  const fb = CONFIG.modo === 'firebase';
+  app.innerHTML = `<div class="wrap">${bannerDemo()}<div class="login"><img src="icone-aparat.png" alt="APARAT"><h1 style="font-size:28px">Painel APARAT</h1><p class="sub">Notas fiscais avulsas</p>
+   ${fb ? `${campo('lg-em','E-mail', '', 'type="email" autocomplete="username"')}<label for="lg-pw">Senha</label><input id="lg-pw" type="password" autocomplete="current-password">`
+        : `<div class="pinr"><input id="lg-pin" type="password" maxlength="4" inputmode="numeric" autocomplete="off" aria-label="PIN do painel" style="width:200px;font-size:30px;letter-spacing:18px;text-align:center"></div><p class="hint">PIN de teste: 1234 (troque em Ajustes)</p>`}
+   <div class="acts"><button class="btn big" id="lg-ok">${ic('i-lock')} Entrar</button></div></div></div>`;
+  ligarDemo();
+  const pin = $('#lg-pin'); if (pin){ pin.focus(); pin.oninput = () => { pin.value = dig(pin.value).slice(0,4); if (pin.value.length === 4) $('#lg-ok').click(); }; }
+  $('#lg-ok').onclick = async () => { let ok = false;
+    try { ok = fb ? await S.entrarAdmin($('#lg-em').value, $('#lg-pw').value) : await S.entrarAdmin(pin.value); } catch(e){ ok = false; }
+    if (!ok){ toast('Acesso negado.'); if (pin){ pin.value = ''; pin.focus(); } return; }
+    try { sessionStorage.setItem('aparat_adm', '1'); } catch(e){}
+    iniciarPainel(); };
+}
+function iniciarPainel(){ MODO = 'adm'; S.ouvirTodos(l => {
+  LISTA = l.sort((a,b) => (b.enviadoEm||b.criadoEm) - (a.enviadoEm||a.criadoEm));
+  const novos = LISTA.filter(p => p.status === 'enviado');
+  if (vistos) novos.filter(p => !vistos.has(p.id + p.enviadoEm)).forEach(p => notificar('Novo pedido de nota', `${p.cliente.nome} · ${TIPOS[p.tipo].nome}`));
+  vistos = new Set(novos.map(p => p.id + p.enviadoEm));
+  const nl = novos.filter(p => !p.lidoAdmin).length; document.title = (nl ? `(${nl}) ` : '') + 'Painel APARAT · Notas';
+  if (!$('#ov') || !$('#ov').dataset.det) telaPainel();
+}); }
+function telaPainel(){
+  const conta = g => LISTA.filter(p => GRUPOS[g].includes(p.status)).length, naoLidos = LISTA.filter(p => p.status === 'enviado' && !p.lidoAdmin).length;
+  const tile = (id, icone, cor, nome, sub, n) => `<button class="tile" id="${id}" ${filtro === id.slice(2) ? 'style="border-color:var(--az)"' : ''}><div class="ib" style="background:${cor}">${ic(icone)}</div><b>${nome}</b><span>${sub}</span>${n ? `<div class="cnt">${n}</div>` : ''}</button>`;
+  const lista = LISTA.filter(p => GRUPOS[filtro].includes(p.status));
+  const NOMES = {novos:'Pedidos novos', abertos:'Esperando o cliente', emitindo:'Em emissão', emitidas:'Notas enviadas'};
+  app.innerHTML = `<div class="wrap">${bannerDemo()}
+  <div class="top"><img src="icone-aparat.png" alt="APARAT"><div class="t"><h1>Painel APARAT</h1><small>Notas fiscais avulsas</small></div>
+   <button class="round" id="b-sino" aria-label="Ativar avisos">${ic('i-bell')}${naoLidos ? `<span class="badge">${naoLidos}</span>` : ''}</button></div>
+  <div class="grid">
+   ${tile('t-novo','i-plus','#4f7cff','Novo cliente','Gerar link', 0)}
+   ${tile('t-novos','i-inbox','#ef4444','Chegaram','Pedidos novos', conta('novos'))}
+   ${tile('t-abertos','i-clock','#5b6190','Esperando','Cliente preenchendo', conta('abertos'))}
+   ${tile('t-emitindo','i-file','#8b5cf6','Emitir','Pagamento ok', conta('emitindo'))}
+   ${tile('t-emitidas','i-check','#16a34a','Enviadas','Notas entregues', 0)}
+   ${tile('t-docs','i-list','#64748b','Listas','Documentos por tipo', 0)}
+   ${tile('t-cfg','i-gear','#334155','Ajustes','PIX, taxas, WhatsApp', 0)}
+  </div>
+  <div class="sec"><h2>${NOMES[filtro]}</h2><span class="chip">${lista.length}</span></div>
+  ${lista.length ? lista.map(p => { const st = STATUS[p.status], v = p.tipo === 'nfe' ? totalItens(p) : (p.serv||{}).valor;
+     return `<button class="ped ${p.status === 'enviado' && !p.lidoAdmin ? 'new' : ''}" data-id="${esc(p.id)}"><div class="ib" style="background:${st.c}">${ic(st.i)}</div><div class="m"><b>${esc(p.cliente.nome)}</b><small>${esc(TIPOS[p.tipo].nome)} · ${esc(st.t)} · ${quando(p.enviadoEm || p.criadoEm)}</small></div><span class="v">${v ? brl(v) : ''}</span></button>`; }).join('')
+   : `<div class="empty">Nada aqui agora.</div>`}</div>`;
+  ligarDemo();
+  ['novos','abertos','emitindo','emitidas'].forEach(g => $('#t-' + g).onclick = () => { filtro = g; telaPainel(); });
+  $('#t-novo').onclick = folhaNovo; $('#t-cfg').onclick = folhaCfg; $('#t-docs').onclick = folhaListas;
+  $('#b-sino').onclick = async () => { if (!('Notification' in window)) return toast('Este navegador não mostra avisos.'); const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Avisos ligados neste aparelho.' : 'Avisos bloqueados no navegador.'); bip(); };
+  $$('.ped').forEach(b => b.onclick = () => folhaPedido(b.dataset.id));
+}
+const msgLink = (p) => `Olá, ${p.cliente.nome.split(' ')[0]}! Aqui é da APARAT Contabilidade.\nPara emitir sua nota fiscal (${TIPOS[p.tipo].nome}), toque no link, preencha os ícones e envie o comprovante do PIX de ${brl(p.taxa)}:\n${linkCliente(p.id)}\n\nO link é só seu. Quando a nota sair, ela aparece nele e eu te aviso aqui.`;
+function folhaNovo(){ let tipo = 'mei';
+  folha('Novo pedido de nota','i-plus','#4f7cff', `
+   ${campo('n-nome','Nome do cliente','')}${campo('n-wa','WhatsApp do cliente','', 'inputmode="tel" placeholder="(16) 99999-9999"')}
+   <label>Tipo de nota</label><div class="types">${Object.entries(TIPOS).map(([k,t]) => `<button data-t="${k}" class="${k === tipo ? 'sel' : ''}">${ic(t.icon, `style="color:${t.cor}"`)}<b>${t.nome}</b></button>`).join('')}</div>
+   ${campo('n-tx','Taxa de emissão (R$)', fmtV(CFG.taxa.mei), 'inputmode="decimal"')}
+   <div class="acts"><button class="btn big" id="n-ok">${ic('i-link')} Criar link do cliente</button></div>`, () => {
+    const w = $('#n-wa'); w.oninput = () => w.value = maskTel(w.value);
+    $$('.types button').forEach(b => b.onclick = () => { tipo = b.dataset.t; $$('.types button').forEach(x => x.classList.toggle('sel', x === b)); $('#n-tx').value = fmtV(CFG.taxa[tipo]); });
+    $('#n-ok').onclick = async () => { const nome = $('#n-nome').value.trim(); if (!nome) return toast('Informe o nome.'); if (dig(w.value).length < 10) return toast('Informe o WhatsApp com DDD.');
+      const p = {id: novoId(), criadoEm: Date.now(), tipo, taxa: num($('#n-tx').value), status:'aguardando_cliente', lidoAdmin:true, cliente:{nome, whats:w.value}, emit:{}, tom:{}, serv:{}, itens:[], hist:[{t:Date.now(), e:'Link criado'}]};
+      await S.salvar(p); filtro = 'abertos'; folhaLinkPronto(p); };
+  }); }
+function folhaLinkPronto(p){ folha('Link pronto','i-link','#16a34a', `
+   <p>Mande para <b>${esc(p.cliente.nome)}</b>. Só quem tiver este link vê o pedido.</p>
+   <div class="pix" style="margin-top:10px">${esc(linkCliente(p.id))}</div>
+   <div class="acts"><button class="btn wa" id="l-wa">${ic('i-wa')} Mandar no WhatsApp</button><button class="btn g" id="l-cp">${ic('i-copy')} Copiar link</button><a class="btn g" href="${esc(linkCliente(p.id))}" target="_blank" rel="noopener">${ic('i-user')} Ver como cliente</a></div>`, () => {
+    $('#l-wa').onclick = () => abrirWa(p.cliente.whats, msgLink(p)); $('#l-cp').onclick = () => copiar(linkCliente(p.id)); }); }
+function folhaListas(){ let tipo = 'mei';
+  const txt = t => `Para emitir sua nota fiscal (${TIPOS[t].nome}) eu preciso de:\n` + DOCS[t].map(d => '• ' + d).join('\n');
+  folha('Listas de documentos','i-list','#64748b', `<div class="types">${Object.entries(TIPOS).map(([k,t]) => `<button data-t="${k}" class="${k === tipo ? 'sel' : ''}">${ic(t.icon, `style="color:${t.cor}"`)}<b>${t.nome}</b></button>`).join('')}</div><ul class="chk" id="ls" style="margin-top:12px"></ul><div class="acts"><button class="btn g" id="ls-cp">${ic('i-copy')} Copiar lista</button></div>`, () => {
+    const pinta = () => $('#ls').innerHTML = DOCS[tipo].map(d => `<li>${ic('i-check')}<span>${esc(d)}</span></li>`).join(''); pinta();
+    $$('.types button').forEach(b => b.onclick = () => { tipo = b.dataset.t; $$('.types button').forEach(x => x.classList.toggle('sel', x === b)); pinta(); });
+    $('#ls-cp').onclick = () => copiar(txt(tipo)); }); }
+function folhaCfg(){ const c = CFG;
+  folha('Ajustes','i-gear','#334155', `
+   ${campo('c-ch','Chave PIX do escritório', c.pixChave)}${campo('c-nm','Nome do recebedor', c.pixNome)}${campo('c-ci','Cidade do recebedor', c.pixCidade)}
+   <label>Taxa padrão por tipo (R$)</label><div class="r2">${campo('c-t1','MEI · Serviço', fmtV(c.taxa.mei), 'inputmode="decimal"')}${campo('c-t2','ME · Serviço', fmtV(c.taxa.me), 'inputmode="decimal"')}${campo('c-t3','NF-e 55', fmtV(c.taxa.nfe), 'inputmode="decimal"')}</div>
+   ${campo('c-wa','WhatsApp do escritório (botão do cliente)', c.whatsEscritorio, 'inputmode="tel"')}
+   ${CONFIG.modo === 'demo' ? campo('c-pin','PIN do painel (4 números)', c.pin, 'inputmode="numeric" maxlength="4"') : ''}
+   <div class="acts"><button class="btn big" id="c-ok">${ic('i-check')} Salvar ajustes</button></div>`, () => {
+    $('#c-wa').oninput = e => e.target.value = maskTel(e.target.value);
+    $('#c-ok').onclick = async () => { CFG = {...CFG, pixChave:$('#c-ch').value.trim(), pixNome:$('#c-nm').value.trim(), pixCidade:$('#c-ci').value.trim(), whatsEscritorio:$('#c-wa').value,
+      taxa:{mei:num($('#c-t1').value), me:num($('#c-t2').value), nfe:num($('#c-t3').value)}, pin: $('#c-pin') ? dig($('#c-pin').value).slice(0,4) || CFG.pin : CFG.pin};
+      await S.salvarCfg(CFG); fecharFolha(); toast('Ajustes salvos.'); }; }); }
+
+function folhaPedido(id){
+  const p = LISTA.find(x => x.id === id); if (!p) return;
+  if (p.status === 'enviado' && !p.lidoAdmin){ p.lidoAdmin = true; S.salvar(p); }
+  const e = p.emit||{}, t = p.tom||{}, s = p.serv||{}, st = STATUS[p.status], cp = v => v ? `<span class="cp" data-cp="${esc(v)}" title="Toque para copiar">${esc(v)}</span>` : '—';
+  const kv = arr => `<dl class="kv">${arr.filter(x => x[1] !== undefined).map(([k,v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  const valor = p.tipo === 'nfe' ? totalItens(p) : s.valor;
+  folha(p.cliente.nome, st.i, st.c, `
+   <p><span class="chip">${esc(TIPOS[p.tipo].nome)}</span> <span class="chip" style="color:${st.c}">${esc(st.t)}</span></p>
+   <div class="box"><h4>${ic('i-building')} Emitente</h4>${kv([['CNPJ', cp(e.cnpj)], ['Razão social', cp(e.razao)], ['CPF titular', e.cpf ? cp(e.cpf) : undefined], ['Insc. municipal', e.im ? cp(e.im) : undefined], ['Insc. estadual', e.ie ? cp(e.ie) : undefined], ['Acesso', esc(e.acesso || '—')], ['WhatsApp', cp(p.cliente.whats)]])}</div>
+   <div class="box"><h4>${ic('i-users')} Tomador / destinatário</h4>${t.ext ? kv([['Local', '<b style="color:var(--warn)">Exterior</b>'], ['NIF / Tax ID', t.nif ? cp(t.nif) : 'não tem'], ['País', cp(t.pais)], ['Nome', cp(t.nome)], ['E-mail', cp(t.email)], ['Telefone', t.tel ? cp(t.tel) : undefined], ['Endereço', cp(t.end)], ['Cidade', cp([t.cidade, t.uf].filter(Boolean).join(' / '))], ['Código postal', t.cep ? cp(t.cep) : undefined]])
+      : kv([['CPF/CNPJ', cp(t.doc)], ['Nome', cp(t.nome)], ['Insc. municipal', t.im ? cp(t.im) : undefined], ['E-mail', cp(t.email)], ['Telefone', t.tel ? cp(t.tel) : undefined], ['Comprador', t.comp ? esc(t.comp) : undefined], ['IE', t.ie ? cp(t.ie) : undefined], ['CEP', cp(t.cep)], ['Rua', cp(t.end)], ['Número', cp(t.num)], ['Complemento', t.compl ? cp(t.compl) : undefined], ['Bairro', cp(t.bairro)], ['Cidade', cp([t.cidade, t.uf].filter(Boolean).join('/'))]])}</div>
+   ${p.tipo === 'nfe' ? `<div class="box"><h4>${ic('i-box')} Produtos · ${brl(valor)}</h4>${(p.itens||[]).map(i => `<p style="padding:6px 0;border-bottom:1px solid var(--line)">${cp(i.desc)}<br><small class="hint">NCM ${esc(i.ncm || '—')} · ${esc(i.qtd)} ${esc(i.un)} × ${brl(num(i.vu))} = <b>${brl(num(i.qtd)*num(i.vu))}</b></small></p>`).join('') || '<p class="hint">—</p>'}${kv([['Tipo de nota', esc(s.nat || '—')], ['Nota devolvida', s.chaveRef ? cp(s.chaveRef) : undefined], ['Frete', esc(s.frete || '—')], ['Transporte', esc(s.transp || '—')], ['Volumes / peso', s.vol || s.peso ? esc((s.vol || '—') + ' vol · ' + (s.peso || '—') + ' kg') : undefined], ['Pagamento', esc(s.pag || '—')], ['Data', esc(dataBR(s.data))], ['Recado', esc(s.obs || '—')]])}</div>`
+     : `<div class="box"><h4>${ic('i-file')} Serviço</h4>${kv([['Descrição', cp(s.desc)], ['Valor', valor ? cp(fmtV(valor)) : '—'], ['Data', esc(dataBR(s.data) || '—')], ['Local da prestação', cp(s.local)], ['ISS retido', p.tipo === 'me' ? esc(s.iss || '—') : undefined], ['Recado', esc(s.obs || '—')]])}</div>`}
+   <div class="box"><h4>${ic('i-pix')} PIX da taxa · ${brl(p.taxa)}</h4>${p.comprov ? (p.comprov.tipo.startsWith('image') ? `<img class="prev" data-arq="comprov" alt="Comprovante">` : '') + `<a class="btn g" href="#" data-arq="comprov" target="_blank" rel="noopener" style="width:100%">${ic('i-down')} Abrir comprovante</a>` : '<p class="hint">Ainda sem comprovante.</p>'}</div>
+   ${p.status === 'emitindo' ? `<div class="box"><h4>${ic('i-up')} Anexar a nota emitida</h4>${campo('d-num','Número da nota','')}
+      <label for="d-pdf">PDF da nota (DANFE / DANFSe)</label><input type="file" id="d-pdf" accept="application/pdf,image/*">
+      <label for="d-xml">XML (opcional)</label><input type="file" id="d-xml" accept=".xml,text/xml,application/xml">
+      <div class="acts"><button class="btn ok big" id="d-env">${ic('i-send')} Enviar nota ao cliente</button></div></div>` : ''}
+   ${p.status === 'emitida' && p.nota ? `<div class="box"><h4>${ic('i-check')} Nota nº ${esc(p.nota.numero || '—')}</h4><a class="btn g" href="#" data-arq="nota" target="_blank" rel="noopener" style="width:100%">${ic('i-file')} Abrir PDF enviado</a></div>` : ''}
+   <div class="box" id="d-corr" hidden><h4>${ic('i-alert')} O que o cliente precisa corrigir?</h4><textarea id="d-msg" placeholder="Ex.: o CNPJ do tomador está incompleto"></textarea><div class="acts"><button class="btn" id="d-corr-ok">${ic('i-wa')} Devolver e avisar no WhatsApp</button></div></div>
+   <div class="acts">
+    ${p.status === 'enviado' ? `<button class="btn ok" id="d-pago">${ic('i-check')} Pagamento confere</button>` : ''}
+    ${['enviado','emitindo'].includes(p.status) ? `<button class="btn g" id="d-cor">${ic('i-alert')} Pedir correção</button>` : ''}
+    ${['aguardando_cliente','correcao'].includes(p.status) ? `<button class="btn wa" id="d-link">${ic('i-wa')} Reenviar link</button>` : ''}
+    ${p.status === 'emitida' ? `<button class="btn wa" id="d-avisa">${ic('i-wa')} Avisar de novo no WhatsApp</button>` : ''}
+    <button class="btn g" id="d-cp">${ic('i-copy')} Copiar link do cliente</button>
+    <button class="btn bad" id="d-del">${ic('i-trash')} Excluir</button>
+   </div>
+   <p class="hint" style="margin-top:14px">Histórico: ${(p.hist||[]).map(h => esc(new Date(h.t).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) + ' — ' + h.e)).join(' · ')}</p>`, el => {
+    el.parentNode.dataset.det = '1'; preencherArqs(el, p);
+    el.querySelectorAll('[data-cp]').forEach(x => x.onclick = () => copiar(x.dataset.cp, 'Copiado: ' + x.dataset.cp));
+    const muda = async (o, ev, fechar=true) => { Object.assign(p, o); p.hist = [...(p.hist||[]), {t:Date.now(), e:ev}]; await S.salvar(p); if (fechar){ fecharFolha(); telaPainel(); } };
+    const b = id => el.querySelector(id);
+    b('#d-pago') && (b('#d-pago').onclick = async () => { filtro = 'emitindo'; await muda({status:'emitindo'}, 'Pagamento conferido'); folhaPedido(p.id); });
+    b('#d-cor') && (b('#d-cor').onclick = () => { b('#d-corr').hidden = false; b('#d-msg').focus(); });
+    b('#d-corr-ok').onclick = async () => { const m = b('#d-msg').value.trim(); if (!m) return toast('Escreva o que precisa corrigir.');
+      await muda({status:'correcao', msgCorrecao:m}, 'Correção pedida: ' + m); abrirWa(p.cliente.whats, `Olá, ${p.cliente.nome.split(' ')[0]}! Preciso de um ajuste no seu pedido de nota: ${m}\nCorrija por aqui: ${linkCliente(p.id)}`); };
+    b('#d-link') && (b('#d-link').onclick = () => abrirWa(p.cliente.whats, msgLink(p)));
+    b('#d-avisa') && (b('#d-avisa').onclick = () => abrirWa(p.cliente.whats, msgPronta(p)));
+    b('#d-cp').onclick = () => copiar(linkCliente(p.id));
+    b('#d-del').onclick = () => { const d = b('#d-del'); if (d.dataset.c){ S.excluir(p.id); fecharFolha(); telaPainel(); toast('Pedido excluído.'); } else { d.dataset.c = 1; d.innerHTML = ic('i-trash') + ' Toque de novo para excluir'; } };
+    b('#d-env') && (b('#d-env').onclick = async () => { const f = b('#d-pdf').files[0]; if (!f) return toast('Anexe o PDF da nota.'); const bt = b('#d-env'); bt.disabled = true; bt.textContent = 'Enviando…';
+      try { const nota = await S.enviarArquivo(f, p.id, 'nota'); nota.numero = b('#d-num').value.trim(); const xf = b('#d-xml').files[0]; const xml = xf ? await S.enviarArquivo(xf, p.id, 'xml') : null;
+        filtro = 'emitidas'; await muda({status:'emitida', nota, xml, emitidaEm: Date.now()}, 'Nota ' + (nota.numero || '') + ' enviada ao cliente'); abrirWa(p.cliente.whats, msgPronta(p)); toast('Nota enviada! O cliente já vê no app.'); }
+      catch(x){ bt.disabled = false; bt.textContent = 'Enviar nota ao cliente'; toast(x.message || 'Falha ao enviar.'); } });
+  }); }
+const msgPronta = p => `Olá, ${p.cliente.nome.split(' ')[0]}! Sua nota fiscal${p.nota && p.nota.numero ? ' nº ' + p.nota.numero : ''} já está pronta no app da APARAT. É só abrir e baixar:\n${linkCliente(p.id)}\n\nQualquer dúvida, estou à disposição. — Daniel · APARAT Contabilidade`;
+
+/* ================= início ================= */
+(async () => {
+  try { await S.iniciar(); } catch(e){ app.innerHTML = `<div class="wrap"><div class="login"><img src="icone-aparat.png" alt=""><p>Sem conexão com o servidor. Tente de novo em instantes.</p></div></div>`; return; }
+  CFG = await S.cfg();
+  const id = new URLSearchParams(location.search).get('p');
+  if (id){ MODO = 'cli'; S.ouvir(id, p => {
+      if (!p){ app.innerHTML = `<div class="wrap"><div class="login"><img src="icone-aparat.png" alt="APARAT"><h1 style="font-size:24px">Link não encontrado</h1><p class="sub">Peça um novo link para a APARAT.</p></div></div>`; return; }
+      if (statusAnterior && statusAnterior !== 'emitida' && p.status === 'emitida') notificar('Sua nota fiscal está pronta!', 'Abra o app para baixar.');
+      if (statusAnterior && statusAnterior !== 'correcao' && p.status === 'correcao') notificar('A APARAT pediu um ajuste', p.msgCorrecao || '');
+      statusAnterior = p.status; P = p; if (!$('#ov')) telaCliente(); });
+    return; }
+  let adm = false; try { adm = sessionStorage.getItem('aparat_adm') === '1'; } catch(e){}
+  const fu = CONFIG.modo === 'firebase' && Fire.auth && Fire.auth.currentUser;
+  if (CONFIG.modo === 'demo' ? adm : !!(fu && (fu.email || '').toLowerCase() === CONFIG.admin)) iniciarPainel(); else telaLogin();
+})();
+}
+</script>
+</body>
+</html>

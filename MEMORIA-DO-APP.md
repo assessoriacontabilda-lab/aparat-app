@@ -89,3 +89,16 @@ letras grandes (comandos ≥16px); layout limpo; logo A em destaque; nunca apaga
 nunca digitar senhas/chaves (Daniel cola os VALORES dos segredos).
 - 09/11/2026: Tema de Natal (natal.js v2) — música de Natal em loop na tela inicial; para ao trocar de tela, minimizar o app ou tocar no sino 🔔.
 - 09/11/2026: novo build do Pages (os builds #410/#411 falharam no incidente do GitHub Actions).
+
+## NOTA FISCAL AVULSA (nota-avulsa.html, criada em 09/12/2026)
+App separado, em ícones, para cliente avulso pedir nota (MEI serviço, ME serviço, NF-e 55).
+- Link do painel: https://assessoriacontabilda-lab.github.io/aparat-app/nota-avulsa.html (login: e-mail/senha do admin)
+- Link do cliente: `nota-avulsa.html?p=<código de 12 letras>` (gerado no ícone "Novo cliente"); `?demo=1` = modo demonstração (localStorage).
+- Firestore: `notas_avulsas/{id}` {cliente{nome,whats},tipo mei|me|nfe,taxa,status aguardando_cliente|correcao|enviado|emitindo|emitida,
+  emit,tom{ext,doc,nif,pais,...},serv,itens,comprov,nota,xml,hist} · arquivos em `notas_avulsas/{id}/arquivos/{comprovante|nota|xml}`
+  (base64 ≤700 KB; o Storage devolve 402 no plano gratuito) · ajustes em `notas_avulsas_config/geral` (pixChave, taxas, whatsEscritorio).
+- Cliente entra com LOGIN ANÔNIMO (ativado em 09/12/2026). Regras: anônimo só faz get do pedido do link, edita só enquanto
+  aguardando_cliente/correcao e só grava arquivos/comprovante. `logado()` foi endurecido para NÃO aceitar anônimo
+  (sign_in_provider != 'anonymous'), e o create de extratos no Storage também. Backup das regras anteriores: rulesets
+  5020efdf-0545-4634-8b23-320bfe33cef9 (Firestore) e e50472d8-9ef5-436f-8bf2-148caf282234 (Storage).
+- Aviso no WhatsApp: abre wa.me com a mensagem pronta (Daniel toca em enviar).
