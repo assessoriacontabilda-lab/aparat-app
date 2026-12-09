@@ -102,3 +102,6 @@ App separado, em ícones, para cliente avulso pedir nota (MEI serviço, ME servi
   (sign_in_provider != 'anonymous'), e o create de extratos no Storage também. Backup das regras anteriores: rulesets
   5020efdf-0545-4634-8b23-320bfe33cef9 (Firestore) e e50472d8-9ef5-436f-8bf2-148caf282234 (Storage).
 - Aviso no WhatsApp: abre wa.me com a mensagem pronta (Daniel toca em enviar).
+- Instalação (09/12/2026): `nota-avulsa.webmanifest` SEM start_url e com scope `./nota-avulsa.html` (não colide com o app
+  principal; o app instalado abre o endereço onde foi instalado: painel ou link do cliente). Usa o MESMO sw.js do app
+  (mesmo registro). Cliente anônimo também guarda o código em localStorage `aparat_avulsa_meu`. Ícone "Instalar" nas duas telas.
