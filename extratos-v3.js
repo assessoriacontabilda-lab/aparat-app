@@ -501,12 +501,17 @@
   }
 
   /* lanca no Controle de Faturamento os meses lidos; nunca troca lancamento das notas ou feito a mao */
+  var lancando=false;
   async function lancarVarios(regs){
     var d=db(), res={feitos:[], pulados:[]}; if(!d) return res;
+    if(lancando){ res.ocupado=true; return res; } lancando=true;
+    try{
     try{ if(window.__EXTRES__) await __EXTRES__.carregar(true); }catch(e){}
     var fat={}; try{ fat=__EXTRES__.estado().fat||{}; }catch(e){}
     for(var i=0;i<regs.length;i++){ var o=regs[i]; if(!o || !o.resumo || !o.resumo.v || o.semMovimento) continue;
       var k=String(o.cliente||'').trim().toLowerCase()+'|'+o.competencia, ja=fat[k];
+      /* confere no banco na hora (evita lancamento em dobro com toque duplo ou dois aparelhos) */
+      try{ var qs=await d.collection('faturamento').where('cliente','==',o.cliente).get(); qs.forEach(function(x){ var y=x.data()||{}; if(y.mesRef===o.competencia && !ja){ ja=y; ja.id=x.id; } }); }catch(e){}
       if(ja && (ja.auto==='notas' || !/extrato/i.test(String(ja.obs||'')))){ res.pulados.push({o:o, por:ja.auto==='notas'?'notas':'\u00e0 m\u00e3o'}); continue; }
       var C=contas(o), r=o.resumo; var rec=C?C.receita:r.entradas, desp=C?C.despesa:r.saidas, G=C?C.G:{};
       var reg=String((cad[String(o.cliente).trim().toLowerCase()]||{}).regime||'');
@@ -516,9 +521,10 @@
     }
     try{ if(window.__EXTRES__) await __EXTRES__.carregar(true); }catch(e){}
     try{ if(typeof carregarFaturamento==='function') carregarFaturamento(); }catch(e){}
+    } finally { lancando=false; }
     return res;
   }
-  function msgLanc(res){ var t='\ud83d\udcc8 Faturamento: '+res.feitos.length+' m\u00eas(es) lan\u00e7ado(s)'; if(res.pulados.length) t+=' \u00b7 '+res.pulados.length+' mantido(s) (j\u00e1 lan\u00e7ado pelas notas ou \u00e0 m\u00e3o: '+res.pulados.map(function(p){ return ymLabel(p.o.competencia); }).join(', ')+')'; return t; }
+  function msgLanc(res){ if(res.ocupado) return '\u23f3 J\u00e1 est\u00e1 lan\u00e7ando \u2014 aguarde terminar.'; var t='\ud83d\udcc8 Faturamento: '+res.feitos.length+' m\u00eas(es) lan\u00e7ado(s)'; if(res.pulados.length) t+=' \u00b7 '+res.pulados.length+' mantido(s) (j\u00e1 lan\u00e7ado pelas notas ou \u00e0 m\u00e3o: '+res.pulados.map(function(p){ return ymLabel(p.o.competencia); }).join(', ')+')'; return t; }
   function contas(o){ try{ if(o && o.resumo && o.resumo.v && window.__EXTRES__ && __EXTRES__.contas) return __EXTRES__.contas(o.resumo, o.cliente); }catch(e){} return null; }
   function fatDe(o){ try{ var f=__EXTRES__.estado().fat; return f[String(o.cliente||'').trim().toLowerCase()+'|'+o.competencia]||null; }catch(e){ return null; } }
   function ocultos(){ try{ return JSON.parse(localStorage.getItem('x3-ocultos')||'{}'); }catch(e){ return {}; } }
@@ -632,15 +638,14 @@
     el('x3-anexa').onclick=function(){ abrirAnexar(''); };
     el('x3-cobra').onclick=function(){ var b=el('ex-cobrar'); if(b) b.click(); else aviso('Abra a grade do ano e use "Cobrar os atrasados".','info'); };
     el('x3-rec').onclick=async function(){ tLoad=0; await carregar(true); render(true); };
-    var blt=el('x3-lanctodos'); if(blt) blt.onclick=async function(){ var porCli={}; faltam.forEach(function(o){ (porCli[o.cliente]=porCli[o.cliente]||[]).push(ymLabel(o.competencia)); });
-      if(!confirm('Lan\u00e7ar no Controle de Faturamento pelo extrato:\n\n'+Object.keys(porCli).map(function(c){ return c+': '+porCli[c].join(', '); }).join('\n')+'\n\nMeses j\u00e1 lan\u00e7ados pelas notas ou \u00e0 m\u00e3o n\u00e3o s\u00e3o trocados.')) return;
-      blt.disabled=true; blt.textContent='\u23f3 Lan\u00e7ando...'; var rl=await lancarVarios(faltam); aviso(msgLanc(rl), rl.pulados.length?'info':'success'); render(true); };
+    var blt=el('x3-lanctodos'); if(blt) blt.onclick=async function(){ if(blt.disabled || lancando) return; blt.disabled=true; var porCli={}; faltam.forEach(function(o){ (porCli[o.cliente]=porCli[o.cliente]||[]).push(ymLabel(o.competencia)); });
+      if(!confirm('Lan\u00e7ar no Controle de Faturamento pelo extrato:\n\n'+Object.keys(porCli).map(function(c){ return c+': '+porCli[c].join(', '); }).join('\n')+'\n\nMeses j\u00e1 lan\u00e7ados pelas notas ou \u00e0 m\u00e3o n\u00e3o s\u00e3o trocados.')){ blt.disabled=false; return; } blt.textContent='\u23f3 Lan\u00e7ando...'; var rl=await lancarVarios(faltam); aviso(msgLanc(rl), rl.pulados.length?'info':'success'); render(true); };
     [].slice.call(root.querySelectorAll('[data-x3lote]')).forEach(function(b){ b.onclick=function(){ abrirLote(lotesArr[Number(b.getAttribute('data-x3lote'))]); }; });
     [].slice.call(root.querySelectorAll('[data-x3cob]')).forEach(function(b){ b.onclick=function(){ var a=atr[Number(b.getAttribute('data-x3cob'))]; if(confirm('Enviar cobran\u00e7a do extrato para '+a.cli+'?\n\nMeses: '+a.ms.map(ymLabel).join(', '))) cobrarCli(a.cli, a.ms); }; });
     [].slice.call(root.querySelectorAll('[data-x3anx]')).forEach(function(b){ b.onclick=function(){ abrirAnexar(atr[Number(b.getAttribute('data-x3anx'))].cli); }; });
     [].slice.call(root.querySelectorAll('[data-x3sm]')).forEach(function(b){ b.onclick=function(){ var p=b.getAttribute('data-x3sm').split('|'); semMov(atr[Number(p[0])].cli, p[1]); }; });
     [].slice.call(root.querySelectorAll('[data-x3oc]')).forEach(function(b){ b.onclick=function(){ ocultar(b.getAttribute('data-x3oc')); render(true); }; });
-    [].slice.call(root.querySelectorAll('[data-x3fat]')).forEach(function(b){ b.onclick=async function(){ var o=comR[Number(b.getAttribute('data-x3fat'))]; try{ await __EXTRES__.carregar(true); await __EXTRES__.lancarFat(o); var F=fatDe(o); if(F && F.id && o.resumo && o.resumo.fonte==='PDF' && /extrato OFX/.test(String(F.obs||''))){ var nob=String(F.obs).replace('extrato OFX','extrato PDF'); await db().collection('faturamento').doc(String(F.id)).set({obs:nob},{merge:true}); F.obs=nob; } }catch(e){ aviso('Erro: '+(e&&e.message?e.message:e),'warn'); } render(true); }; });
+    [].slice.call(root.querySelectorAll('[data-x3fat]')).forEach(function(b){ b.onclick=async function(){ if(b.disabled || lancando) return; b.disabled=true; var o=comR[Number(b.getAttribute('data-x3fat'))]; var C=contas(o); if(!confirm('Lan\u00e7ar no Controle de Faturamento: '+o.cliente+' \u2014 '+ymLabel(o.competencia)+'\n\nFaturamento: '+moeda(C?C.receita:o.resumo.entradas)+'\nDespesa: '+moeda(C?C.despesa:o.resumo.saidas)+(C&&C.G.socio?('\n(fora: retirada do s\u00f3cio '+moeda(C.G.socio)+')'):''))){ b.disabled=false; return; } var rl=await lancarVarios([o]); aviso(msgLanc(rl), rl.pulados.length?'info':'success'); render(true); }; });
   }
 
   /* ---------- app do cliente ---------- */
