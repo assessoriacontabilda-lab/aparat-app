@@ -1,4 +1,4 @@
-/* APARAT - ABA EXTRATOS v3 (08/12/2026)
+/* APARAT - ABA EXTRATOS v3 (08/12/2026) - v5 14/12/2026: imposto pelo faturamento com neon (escritorio e cliente)
    Pedido do Daniel: "coloca uma opcao que tanto eu possa anexar como o cliente, e uma opcao de anexar o PDF de varios
    periodos em um so arquivo, ai o app ja calcula automatico os periodos e entradas e saidas. E muda a aba extrato,
    coloca igual a aba do honorarios, bem dividida." Previa aprovada: "pode publicar".
@@ -276,9 +276,9 @@
       if(ehAdmin()){
         var s=await d.collection(COL).get(); var a=[]; s.forEach(function(x){ var o=x.data()||{}; o.id=x.id; a.push(o); }); ext=a;
         var set={}, c={};
-        try{ var s2=await d.collection('clientes').get(); s2.forEach(function(x){ var o=x.data()||{}; var n=String(o.nome||'').trim(); if(!n) return; c[n.toLowerCase()]=o; if(!o.status || !/inativ|desativ|encerr|baix|cancel|suspens/i.test(String(o.status))) set[n]=1; }); }catch(e){}
+        try{ var s2=await d.collection('clientes').get(); s2.forEach(function(x){ var o=x.data()||{}; var n=String(o.nome||'').trim(); if(!n) return; o._id=x.id; c[n.toLowerCase()]=o; if(!o.status || !/inativ|desativ|encerr|baix|cancel|suspens/i.test(String(o.status))) set[n]=1; }); }catch(e){}
         try{ var s3=await d.collection('usuarios').get(); s3.forEach(function(x){ var o=x.data()||{}; var n=String(o.clienteNome||'').trim(); if(n && n!=='Todos os Clientes' && !(c[n.toLowerCase()] && /inativ/i.test(String(c[n.toLowerCase()].status||'')))) set[n]=1; }); }catch(e){}
-        try{ var s4=await d.collection('dados').get(); var so={}; s4.forEach(function(x){ var o=x.data()||{}; if(o.cliente && o.socio) so[String(o.cliente).trim().toLowerCase()]=1; }); socios=so; }catch(e){}
+        try{ var s4=await d.collection('dados').get(); var so={}, dc={}; s4.forEach(function(x){ var o=x.data()||{}; if(o.cliente){ dc[String(o.cliente).trim().toLowerCase()]={cnae:o.cnae||'', abertura:o.abertura||'', regime:o.regime||''}; } if(o.cliente && o.socio) so[String(o.cliente).trim().toLowerCase()]=1; }); socios=so; dadosCli=dc; }catch(e){}
         cad=c; nomes=Object.keys(set).sort(function(x,y){ return x.localeCompare(y); });
         try{ if(window.__EXTRES__) await __EXTRES__.carregar(true); }catch(e){}
       } else if(cliAtual()){
@@ -353,6 +353,7 @@
           banco:lido.meta.banco||'', contaArquivo:lido.meta.conta||'', linhas:linhas.slice(0,2500).map(function(l){ return {d:l.d, v:l.v, m:l.m, i:l.i}; }), resumo:r, avisos:av});
         if(lido.fonte==='OFX') o.ofx={conta:lido.meta.conta||'', banco:lido.meta.banco||'', ids:linhas.map(function(l){ return String(l.i).replace(/^F/,''); }).slice(0,2500), lidoEm:agora(), ver:'x3'};
         if(p.modo==='juntar' && p.ja){ o.arquivos=(p.ja.arquivos||[{nome:p.ja.arquivoNome||'', url:p.ja.arquivoUrl||''}]).concat([{nome:file.name, url:url}]).slice(-6); }
+        try{ var Ii=impostoDe({cliente:cli, competencia:m.ym, resumo:r}, ctxDe(cli)); if(Ii) o.imposto={regime:Ii.regime, anexo:Ii.anexo, anexoAuto:Ii.anexoAuto, valor:Ii.valor, aliq:Math.round(Ii.aliq*1e6)/1e6, base:Ii.base, fonte:Ii.fonte, rbt12:(Ii.rbt12!=null?Ii.rbt12:null), desc:Ii.desc, venc:Ii.venc, avisos:Ii.avisos, calcEm:agora(), por:origem}; }catch(e){}
         if(origem!=='escritorio' && p.ja && p.ja.conferidoEm){ o.conferidoEm=null; }
         await d.collection(COL).doc(idDoc(cli,m.ym)).set(o,{merge:true}); feitos.push(m.ym);
       }
@@ -403,6 +404,16 @@
       '#x3-cli .x3-send b{display:block;font-size:15.5px}#x3-cli .x3-send span{font-size:12px;opacity:.85}',
       '#x3-cli .x3-mr{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--border,#dfe6f2);border-radius:11px;padding:9px 10px;margin-top:7px;font-size:13px}',
       '#sec-extratos #ext-file,#sec-extratos #ext-env{display:none!important}',
+      '.x3-neon{--nc:#39ff14;border-radius:14px;padding:12px 14px;margin:10px 0;background:#070b16;color:#eafff0;border:2px solid var(--nc);box-shadow:0 0 6px var(--nc),0 0 16px rgba(57,255,20,.45),inset 0 0 10px rgba(57,255,20,.18);animation:x3neon 2.4s ease-in-out infinite}',
+      '.x3-neon.ci{--nc:#00e5ff;box-shadow:0 0 6px var(--nc),0 0 16px rgba(0,229,255,.45),inset 0 0 10px rgba(0,229,255,.18)}.x3-neon.am{--nc:#ffc400;box-shadow:0 0 6px var(--nc),0 0 16px rgba(255,196,0,.45),inset 0 0 10px rgba(255,196,0,.18)}',
+      '.x3-neon .nt{font-size:12.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;opacity:.92}',
+      '.x3-neon .nv{font-size:27px;font-weight:900;color:var(--nc);text-shadow:0 0 4px var(--nc),0 0 12px var(--nc),0 0 26px var(--nc);margin:3px 0}',
+      '.x3-neon .ns{font-size:12px;opacity:.9;margin-top:2px}.x3-neon .na{font-size:12px;color:#ffd54f;margin-top:4px}',
+      '.x3-neon table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.x3-neon td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.08)}.x3-neon td.v{text-align:right;white-space:nowrap;font-weight:900;color:var(--nc);text-shadow:0 0 6px var(--nc)}',
+      '.x3-neo{display:inline-block;padding:3px 10px;border-radius:20px;background:#070b16;color:#39ff14;border:1.5px solid #39ff14;font-weight:900;text-shadow:0 0 6px #39ff14;box-shadow:0 0 8px rgba(57,255,20,.6);cursor:pointer;white-space:nowrap}',
+      '.x3-neo.ci{color:#00e5ff;border-color:#00e5ff;text-shadow:0 0 6px #00e5ff;box-shadow:0 0 8px rgba(0,229,255,.6)}.x3-neo.am{color:#ffc400;border-color:#ffc400;text-shadow:0 0 6px #ffc400;box-shadow:0 0 8px rgba(255,196,0,.6)}',
+      '@keyframes x3neon{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}',
+      '@media (prefers-reduced-motion:reduce){.x3-neon{animation:none}}',
       '@media(max-width:860px){.x3-g2,.x3-pl,.x3-inf{grid-template-columns:1fr 1fr}.x3-g2{grid-template-columns:1fr}}'
     ].join('\n');
     document.head.appendChild(s);
@@ -458,6 +469,7 @@
       return;
     }
     await carregar(true);
+    if(!admin){ try{ cliCtx=null; await carregarCtxCli(); }catch(e){} }
     var lista=meses(lido), planos=planejar(cli, lista), M=lido.meta||{};
     var cc=cad[String(cli).trim().toLowerCase()], ccn=cc?String(cc.cnpj||'').replace(/\D/g,''):'';
     var h='';
@@ -466,6 +478,7 @@
     if(admin && lido.fonte==='PDF' && !M.testado) h+='<div class="x3-al">Banco ainda n\u00e3o testado no leitor de PDF \u2014 confira os totais com o extrato antes de salvar.</div>';
     h+='<div class="x3-sm" style="margin-bottom:6px">O app separou '+lista.length+' m\u00eas(es). '+(admin?'Linhas de saldo, aplica\u00e7\u00e3o/resgate autom\u00e1tico, rendimentos e estornos ficam fora da receita. A retirada do s\u00f3cio \u00e9 separada pelo nome em Dados Cadastrais.':'')+'</div>';
     h+=tabelaPlanos(planos, admin);
+    h+=neonLeitura(cli, planos);
     h+='<div id="x3-lin" style="display:none;max-height:260px;overflow:auto;margin-top:8px"></div>';
     h+='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">'+(admin?'<label class="x3-sm" style="display:flex;align-items:center;gap:5px;margin-right:auto"><input type="checkbox" id="x3-lanc" checked> \ud83d\udcc8 Lan\u00e7ar no faturamento (n\u00e3o troca o que veio das notas ou foi lan\u00e7ado \u00e0 m\u00e3o)</label><button class="x3-bt" id="x3-verl">Ver lan\u00e7amentos</button>':'')+'<button class="x3-bt az" id="x3-salva"></button></div><div id="x3-prog" class="x3-sm"></div>';
     box.innerHTML=h;
@@ -485,10 +498,10 @@
   function abrirLote(regs){
     var cli=regs[0].cliente;
     var h='<div class="x3-sm">'+esc(cli)+' \u00b7 '+esc(regs[0].arquivoNome||'')+' \u00b7 enviado em '+esc(regs[0].enviadoEm||'')+'</div>';
-    h+='<div class="x3-rol"><table class="x3-tb"><tr><th>M\u00eas</th><th>Entradas</th><th>Sa\u00eddas</th><th>Retirada do s\u00f3cio</th><th>Receita</th><th>Despesa</th><th></th></tr>';
+    h+='<div class="x3-rol"><table class="x3-tb"><tr><th>M\u00eas</th><th>Entradas</th><th>Sa\u00eddas</th><th>Retirada do s\u00f3cio</th><th>Receita</th><th>Despesa</th><th>\ud83d\udca1 Imposto</th><th></th></tr>';
     regs.forEach(function(o){ var r=o.resumo, C=contas(o);
       h+='<tr><td><b>'+ymLabel(o.competencia)+'</b>'+((o.avisos||[]).length?'<br><span class="x3-sm">\u26a0 '+esc(o.avisos.join(' \u00b7 '))+'</span>':'')+'</td>'
-        +(r?('<td>'+moeda(r.entradas)+'</td><td>'+moeda(r.saidas)+'</td><td class="ret">'+(C?moeda(C.G.socio||0):'\u2014')+'</td><td class="rec">'+(C?moeda(C.receita):'\u2014')+'</td><td>'+(C?moeda(C.despesa):'\u2014')+'</td>'):'<td colspan="5" style="text-align:left">'+(o.semMovimento?'\u2205 sem movimento':'arquivo sem leitura autom\u00e1tica')+'</td>')
+        +(r?('<td>'+moeda(r.entradas)+'</td><td>'+moeda(r.saidas)+'</td><td class="ret">'+(C?moeda(C.G.socio||0):'\u2014')+'</td><td class="rec">'+(C?moeda(C.receita):'\u2014')+'</td><td>'+(C?moeda(C.despesa):'\u2014')+'</td><td>'+neoChip(impostoDoc(o))+'</td>'):'<td colspan="6" style="text-align:left">'+(o.semMovimento?'\u2205 sem movimento':'arquivo sem leitura autom\u00e1tica')+'</td>')
         +'<td>'+((o.arquivoUrl||o.arquivoData)?'<a class="x3-bt" href="'+esc(o.arquivoUrl||o.arquivoData)+'" target="_blank" rel="noopener">\ud83d\udc41\ufe0f Arquivo</a>':'')+'</td></tr>'; });
     h+='</table></div><div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="x3-bt" id="x3-conf">\u2714 Conferido</button><button class="x3-bt vd" id="x3-confl">\u2714 Conferido e lan\u00e7ar no faturamento</button></div>';
     janela('\ud83d\udd0e Extrato enviado pelo cliente', h);
@@ -543,6 +556,171 @@
     try{ await d.collection(COL).doc(idDoc(cli,ym)).set({cliente:cli, competencia:ym, semMovimento:true, situacao:'sm', origem:'escritorio', enviadoEm:agora(), ts:Date.now(), prazo:prazoTxt(ym), conferidoEm:agora()},{merge:true});
       aviso('\u2205 '+cli+': '+ymLabel(ym)+' sem movimento.'); tLoad=0; await carregar(true); try{ var bt=el('ex-recarrega'); if(bt) bt.click(); }catch(e){} render(true); }
     catch(e){ aviso('Erro: '+(e&&e.message?e.message:e),'warn'); }
+  }
+
+  /* ================= IMPOSTO ESTIMADO PELO EXTRATO (v5, 14/12/2026) =================
+     Pedido do Daniel: "quando eu ou o cliente anexar o extrato ja calcula o imposto pelo faturamento e deixa
+     especificado com luz neon, para mim e para o cliente".
+     - MEI: DAS-MEI fixo de 2026 (salario minimo R$ 1.621,00 -> INSS R$ 81,05; +R$ 1 ICMS; +R$ 5 ISS).
+     - Simples: aliquota efetiva = (RBT12 x nominal - parcela a deduzir) / RBT12 (LC 123, art. 18; tabelas da LC 155/2016).
+       RBT12 = faturamento dos 12 meses anteriores; empresa com menos de 12 meses = media x 12 (art. 18, par. 2).
+     - Base do mes: faturamento ja lancado pelas notas/a mao; senao a receita do extrato (sem aporte do socio,
+       sem saldos/aplicacoes) menos os repasses aos parceiros do cadastro (salao-parceiro).
+     - Lucro Presumido/Real: nao calcula (apurar no Dominio).
+     - Anexo/atividade: campo clientes.impostoAnexo; sem ele o app estima pelo CNAE dos Dados Cadastrais.
+     - E ESTIMATIVA: a guia oficial continua sendo a do PGDAS-D / DAS-MEI.
+     Se o salario minimo mudar: trocar SM_ANO e o texto "2026". */
+  var SM_ANO=1621.00, MEI_INSS=r2(SM_ANO*0.05), LIM_MEI=81000;
+  var MEI_T={com:{t:'Com\u00e9rcio ou ind\u00fastria', v:r2(MEI_INSS+1)}, srv:{t:'Servi\u00e7os', v:r2(MEI_INSS+5)}, cs:{t:'Com\u00e9rcio e servi\u00e7os', v:r2(MEI_INSS+6)}};
+  var TAB_SN={
+    I:  [[180000,.04,0],[360000,.073,5940],[720000,.095,13860],[1800000,.107,22500],[3600000,.143,87300],[4800000,.19,378000]],
+    II: [[180000,.045,0],[360000,.078,5940],[720000,.10,13860],[1800000,.112,22500],[3600000,.147,85500],[4800000,.30,720000]],
+    III:[[180000,.06,0],[360000,.112,9360],[720000,.135,17640],[1800000,.16,35640],[3600000,.21,125640],[4800000,.33,648000]],
+    IV: [[180000,.045,0],[360000,.09,8100],[720000,.102,12420],[1800000,.14,39780],[3600000,.22,183780],[4800000,.33,828000]],
+    V:  [[180000,.155,0],[360000,.18,4500],[720000,.195,9900],[1800000,.205,17100],[3600000,.23,62100],[4800000,.305,540000]]
+  };
+  var ANEXO_TXT={I:'Anexo I \u2014 com\u00e9rcio', II:'Anexo II \u2014 ind\u00fastria', III:'Anexo III \u2014 servi\u00e7os', IV:'Anexo IV \u2014 servi\u00e7os (CPP fora do DAS)', V:'Anexo V \u2014 servi\u00e7os (Fator R abaixo de 28%)'};
+  var dadosCli={};
+  function tipoReg(reg){ reg=String(reg||''); if(/mei|microempreendedor/i.test(reg)) return 'MEI'; if(/presum|real/i.test(reg)) return 'LP'; return 'SN'; }
+  function cnae2(c){ var m=String(c||'').replace(/\D/g,''); return m.length>=2 ? Number(m.slice(0,2)) : 0; }
+  function anexoPadrao(reg, cnae){ var d=cnae2(cnae), com=d>=45&&d<=47, ind=d>=10&&d<=33;
+    if(tipoReg(reg)==='MEI') return (com||ind) ? 'com' : 'srv';
+    return com ? 'I' : (ind ? 'II' : 'III'); }
+  function ymAbertura(a){ a=String(a||''); var m=a.match(/(\d{2})\/(\d{2})\/(\d{4})/); if(m) return m[3]+'-'+m[2]; m=a.match(/(\d{4})-(\d{2})/); if(m) return m[1]+'-'+m[2]; return ''; }
+  function difMeses(a,b){ return (Number(b.slice(0,4))-Number(a.slice(0,4)))*12+(Number(b.slice(5,7))-Number(a.slice(5,7))); }
+  function pct(v){ return (Math.round((Number(v)||0)*10000)/100).toFixed(2).replace('.',',')+'%'; }
+  function vencDAS(ym){ var n=ymAdd(ym,1); return '20/'+n.slice(5,7)+'/'+n.slice(0,4); }
+
+  /* contexto do cliente: regime, anexo e faturamento mes a mes */
+  function ctxAdmin(cli){
+    var k=String(cli||'').trim().toLowerCase(), c=cad[k]||{}, dd=dadosCli[k]||{}, fat={}, docs={};
+    try{ var F=(window.__EXTRES__ && __EXTRES__.estado().fat)||{}; Object.keys(F).forEach(function(kk){ var p=kk.lastIndexOf('|'); if(kk.slice(0,p)===k){ var o=F[kk]; docs[kk.slice(p+1)]=o; fat[kk.slice(p+1)]=Number(o.faturamento)||0; } }); }catch(e){}
+    var reg=c.regime||dd.regime||'';
+    if(!reg){ Object.keys(docs).forEach(function(y){ if(/mei/i.test(String(docs[y].tipo||''))) reg='MEI'; }); }
+    var an=c.impostoAnexo||'', auto=!an; if(!an) an=anexoPadrao(reg, dd.cnae||c.cnae);
+    if(tipoReg(reg)==='MEI' && !MEI_T[an]) { an=anexoPadrao(reg, dd.cnae); auto=true; }
+    if(tipoReg(reg)==='SN' && !TAB_SN[an]) { an=anexoPadrao(reg, dd.cnae); auto=true; }
+    return {cli:cli, regime:reg, anexo:an, anexoAuto:auto, abertura:dd.abertura||c.abertura||'', fat:fat, fatDocs:docs, id:c._id||''};
+  }
+  var cliCtx=null, cliCtxT=0;
+  async function carregarCtxCli(){
+    var cli=cliAtual(); if(!cli) return null;
+    if(cliCtx && cliCtx.cli===cli && Date.now()-cliCtxT<60000) return cliCtx;
+    var d=db(), c={cli:cli, regime:'', anexo:'', anexoAuto:true, abertura:'', fat:{}, fatDocs:{}, cnae:''}; if(!d) return null;
+    try{ var s=await d.collection('clientes').where('nome','==',cli).get(); s.forEach(function(x){ var o=x.data()||{}; c.regime=o.regime||c.regime; if(o.impostoAnexo){ c.anexo=o.impostoAnexo; c.anexoAuto=false; } }); }catch(e){}
+    try{ var s2=await d.collection('dados').where('cliente','==',cli).get(); s2.forEach(function(x){ var o=x.data()||{}; c.cnae=o.cnae||c.cnae; c.abertura=o.abertura||c.abertura; if(!c.regime) c.regime=o.regime||''; }); }catch(e){}
+    try{ var s3=await d.collection('faturamento').where('cliente','==',cli).get(); s3.forEach(function(x){ var o=x.data()||{}; if(!o.mesRef) return; c.fatDocs[o.mesRef]=o; c.fat[o.mesRef]=Number(o.faturamento)||0; if(!c.regime && /mei/i.test(String(o.tipo||''))) c.regime='MEI'; }); }catch(e){}
+    /* o que o escritorio ja calculou vale como pista do regime/anexo */
+    ext.forEach(function(o){ if(o.imposto && o.imposto.anexo && mesmo(o.cliente,cli)){ if(!c.regime) c.regime=o.imposto.regime==='MEI'?'MEI':(o.imposto.regime==='LP'?'Lucro Presumido':'Simples Nacional'); if(c.anexoAuto){ c.anexo=o.imposto.anexo; c.anexoAuto=false; } } });
+    if(!c.anexo || (tipoReg(c.regime)==='MEI' && !MEI_T[c.anexo]) || (tipoReg(c.regime)==='SN' && !TAB_SN[c.anexo])) c.anexo=anexoPadrao(c.regime, c.cnae);
+    cliCtx=c; cliCtxT=Date.now(); return c;
+  }
+  function ctxDe(cli){ return ehAdmin() ? ctxAdmin(cli) : (cliCtx && mesmo(cliCtx.cli,cli) ? cliCtx : null); }
+
+  function rbt12De(ctx, ym, base){
+    var ab=ymAbertura(ctx.abertura), nAtiv=ab ? difMeses(ab, ym) : null;
+    if(nAtiv!==null && nAtiv<=0) return {v:r2(base*12), aviso:'1\u00ba m\u00eas de atividade: RBT12 = receita do m\u00eas \u00d7 12'};
+    var lim=(nAtiv!==null && nAtiv<12) ? nAtiv : 12, soma=0, n=0;
+    for(var k=1;k<=lim;k++){ var y=ymAdd(ym,-k); if(ctx.fat[y]!=null){ soma+=ctx.fat[y]; n++; } }
+    if(nAtiv!==null && nAtiv<12){ if(!n) return {v:r2(base*12), aviso:'Empresa com '+nAtiv+' m\u00eas(es) e sem faturamento lan\u00e7ado: RBT12 = receita do m\u00eas \u00d7 12'}; return {v:r2(soma/n*12), aviso:'Empresa com '+nAtiv+' m\u00eas(es): RBT12 proporcional (m\u00e9dia \u00d7 12)'}; }
+    if(n===12) return {v:r2(soma), aviso:''};
+    if(!n) return {v:r2(base*12), aviso:'Sem faturamento lan\u00e7ado nos 12 meses anteriores: RBT12 estimado pela receita do m\u00eas \u00d7 12 \u2014 confira'};
+    return {v:r2(soma/n*12), aviso:'S\u00f3 '+n+' de 12 meses lan\u00e7ados no faturamento: RBT12 estimado pela m\u00e9dia \u00d7 12 \u2014 confira'};
+  }
+  function aliqSN(rbt, an){ var T=TAB_SN[an]||TAB_SN.III;
+    if(!(rbt>0)) return {ef:T[0][1], nom:T[0][1], faixa:1};
+    for(var i=0;i<T.length;i++){ if(rbt<=T[i][0]){ var ef=(rbt*T[i][1]-T[i][2])/rbt; return {ef:Math.max(0,ef), nom:T[i][1], faixa:i+1}; } }
+    var L=T[T.length-1]; return {ef:(rbt*L[1]-L[2])/rbt, nom:L[1], faixa:7}; }
+
+  /* o calculo de um mes (o = documento do extrato, ou {cliente, competencia, resumo} na leitura) */
+  function impostoDe(o, ctx){
+    if(!o || !ctx) return null;
+    var ym=o.competencia, reg=tipoReg(ctx.regime), r=o.resumo||{}, C=contas(o);
+    var res={regime:reg, anexo:ctx.anexo, anexoAuto:!!ctx.anexoAuto, venc:vencDAS(ym), avisos:[], valor:null, aliq:0};
+    var fd=ctx.fatDocs[ym], extRec=C?C.receita:Number(r.entradas||0), parc=(C&&C.G)?Number(C.G.parc||0):0;
+    if(fd && (fd.auto==='notas' || !/extrato/i.test(String(fd.obs||'')))){ res.base=r2(Number(fd.faturamento)||0); res.fonte=fd.auto==='notas'?'notas fiscais':'faturamento lan\u00e7ado'; }
+    else { res.base=r2(Math.max(0, extRec-parc)); res.fonte='extrato'+(parc?' (sem '+moeda(parc)+' de repasses aos parceiros)':''); }
+    if(o.semMovimento){ res.base=0; res.fonte='sem movimento'; }
+    if(reg==='LP'){ res.desc='Lucro Presumido/Real \u2014 apurar no Dom\u00ednio'; return res; }
+    if(reg==='MEI'){
+      var t=MEI_T[ctx.anexo]||MEI_T.srv; res.valor=t.v; res.aliq=res.base>0?t.v/res.base:0;
+      res.desc='DAS-MEI fixo 2026 \u2014 '+t.t+' (INSS '+moeda(MEI_INSS)+(ctx.anexo!=='srv'?' + ICMS R$ 1,00':'')+(ctx.anexo!=='com'?' + ISS R$ 5,00':'')+')';
+      var ano=0; for(var m=1;m<=12;m++){ var y=ym.slice(0,4)+'-'+pad(m); if(y===ym) ano+=res.base; else if(y<ym && ctx.fat[y]!=null) ano+=ctx.fat[y]; }
+      res.acumAno=r2(ano);
+      if(ano>LIM_MEI*1.2) res.avisos.push('Faturamento do ano (R$ '+moeda(ano)+') passou de R$ 97.200,00: desenquadramento do MEI retroativo a janeiro \u2014 avisar o cliente');
+      else if(ano>LIM_MEI) res.avisos.push('Faturamento do ano (R$ '+moeda(ano)+') passou do limite de R$ 81.000,00: DAS complementar sobre o excesso e sair do MEI em janeiro');
+      else if(ano>LIM_MEI*0.8) res.avisos.push('J\u00e1 usou '+Math.round(ano/LIM_MEI*100)+'% do limite do MEI no ano');
+      return res;
+    }
+    var R=rbt12De(ctx, ym, res.base), A=aliqSN(R.v, ctx.anexo);
+    res.rbt12=R.v; res.aliq=A.ef; res.nominal=A.nom; res.faixa=A.faixa; res.valor=r2(res.base*A.ef);
+    res.desc='Simples Nacional \u2014 '+(ANEXO_TXT[ctx.anexo]||ctx.anexo)+' \u00b7 '+A.faixa+'\u00aa faixa \u00b7 al\u00edquota efetiva '+pct(A.ef);
+    if(R.aviso) res.avisos.push(R.aviso);
+    if(R.v>4800000) res.avisos.push('RBT12 acima de R$ 4.800.000,00 \u2014 empresa fora do Simples');
+    else if(R.v>3600000) res.avisos.push('RBT12 acima do sublimite de R$ 3.600.000,00 \u2014 ICMS/ISS fora do DAS');
+    if(ctx.anexo==='IV') res.avisos.push('Anexo IV: a CPP (INSS patronal) \u00e9 paga fora do DAS, na folha');
+    if(!res.base) res.avisos.push('Sem receita no m\u00eas: PGDAS-D zerada (sem imposto a pagar)');
+    if(ctx.anexoAuto) res.avisos.push('Anexo estimado pelo CNAE \u2014 confirme o anexo deste cliente');
+    return res;
+  }
+  function impostoDoc(o){ var I=null; try{ I=impostoDe(o, ctxDe(o.cliente)); }catch(e){ I=null; } return I || o.imposto || null; }
+
+  /* chip e cartao neon */
+  function neoChip(I){
+    if(!I) return '<span class="x3-sm">\u2014</span>';
+    if(I.valor==null) return '<span class="x3-neo am">Lucro Presumido</span>';
+    return '<span class="x3-neo'+(I.regime==='MEI'?' ci':'')+'">'+moeda(I.valor)+'</span><div class="x3-sm">'+(I.regime==='MEI'?'DAS-MEI':('Anexo '+esc(I.anexo)+' \u00b7 '+pct(I.aliq)))+'</div>';
+  }
+  function neonCard(titulo, I, extra){
+    if(!I) return '';
+    var cor=I.valor==null?' am':(I.regime==='MEI'?' ci':'');
+    var h='<div class="x3-neon'+cor+'"><div class="nt">'+titulo+'</div>';
+    if(I.valor==null) h+='<div class="nv">Apura\u00e7\u00e3o pelo escrit\u00f3rio</div><div class="ns">'+esc(I.desc||'')+'</div>';
+    else h+='<div class="nv">R$ '+moeda(I.valor)+'</div><div class="ns">'+esc(I.desc||'')+'</div><div class="ns">Base: R$ '+moeda(I.base)+' ('+esc(I.fonte||'')+')'+(I.rbt12!=null?' \u00b7 RBT12: R$ '+moeda(I.rbt12):'')+' \u00b7 <b>DAS vence '+esc(I.venc)+'</b></div>';
+    (I.avisos||[]).forEach(function(a){ h+='<div class="na">\u26a0\ufe0f '+esc(a)+'</div>'; });
+    return h+(extra||'')+'</div>';
+  }
+  /* janela de detalhe + troca do anexo (so o escritorio) */
+  function abrirImposto(o){
+    var ctx=ctxAdmin(o.cliente), I=impostoDe(o, ctx), reg=tipoReg(ctx.regime);
+    var opts='';
+    if(reg==='MEI') Object.keys(MEI_T).forEach(function(k){ opts+='<option value="'+k+'"'+(k===ctx.anexo?' selected':'')+'>'+MEI_T[k].t+' \u2014 '+moeda(MEI_T[k].v)+'</option>'; });
+    else if(reg==='SN') Object.keys(TAB_SN).forEach(function(k){ opts+='<option value="'+k+'"'+(k===ctx.anexo?' selected':'')+'>'+ANEXO_TXT[k]+'</option>'; });
+    var h=neonCard('\ud83d\udca1 Imposto estimado \u2014 '+esc(o.cliente)+' \u00b7 '+ymLabel(o.competencia), I);
+    if(opts) h+='<div class="x3-fg"><label>'+(reg==='MEI'?'Atividade do MEI':'Anexo do Simples')+' deste cliente '+(ctx.anexoAuto?'(hoje estimado pelo CNAE)':'')+'</label><select id="x3-anx">'+opts+'</select></div><div style="text-align:right"><button class="x3-bt az" id="x3-anxs">\ud83d\udcbe Salvar para este cliente</button></div>';
+    h+='<div class="x3-sm" style="margin-top:8px">Regime no cadastro: <b>'+esc(ctx.regime||'n\u00e3o informado (considerado Simples)')+'</b>. O valor \u00e9 estimativa pelo extrato; a guia oficial \u00e9 a do PGDAS-D / DAS-MEI. Exporta\u00e7\u00e3o, ST, monof\u00e1sico e reten\u00e7\u00e3o de ISS n\u00e3o entram nesta conta.</div>';
+    janela('\ud83d\udca1 Imposto pelo extrato', h);
+    var b=el('x3-anxs'); if(b) b.onclick=async function(){
+      var d=db(); if(!d) return; if(!ctx.id){ aviso('Cliente sem cadastro em Clientes \u2014 n\u00e3o consegui salvar o anexo.','warn'); return; }
+      b.disabled=true; try{ var v=el('x3-anx').value; await d.collection('clientes').doc(ctx.id).set({impostoAnexo:v},{merge:true});
+        cad[String(o.cliente).trim().toLowerCase()].impostoAnexo=v; aviso('\ud83d\udcbe Anexo salvo para '+o.cliente+'.'); fechar(); sigAnt=''; render(true); }
+      catch(e){ aviso('Erro: '+(e&&e.message?e.message:e),'warn'); b.disabled=false; } };
+  }
+  /* caixa neon na leitura do arquivo (antes de salvar), para o escritorio e para o cliente */
+  function neonLeitura(cli, planos){
+    var ctx=ctxDe(cli); if(!ctx) return '<div class="x3-neon am"><div class="nt">\ud83d\udca1 Imposto</div><div class="ns">O escrit\u00f3rio calcula o imposto deste extrato e ele aparece aqui na sua tela.</div></div>';
+    var L=planos.filter(function(p){ return p.modo!=='igual'; }); if(!L.length) L=planos;
+    var Is=L.map(function(p){ return {ym:p.m.ym, I:impostoDe({cliente:cli, competencia:p.m.ym, resumo:p.m.resumo}, ctx)}; }).filter(function(x){ return x.I; });
+    if(!Is.length) return '';
+    if(Is.length===1) return neonCard('\ud83d\udca1 Imposto de '+ymLabel(Is[0].ym)+' pelo faturamento', Is[0].I);
+    var I0=Is[0].I, tot=0, av={};
+    var h='<div class="x3-neon'+(I0.valor==null?' am':(I0.regime==='MEI'?' ci':''))+'"><div class="nt">\ud83d\udca1 Imposto de cada m\u00eas pelo faturamento</div><table>';
+    Is.forEach(function(x){ var I=x.I; if(I.valor!=null) tot+=I.valor; (I.avisos||[]).forEach(function(a){ av[a]=1; });
+      h+='<tr><td><b>'+ymLabel(x.ym)+'</b><div class="ns">Base R$ '+moeda(I.base)+(I.regime==='SN'?' \u00b7 '+pct(I.aliq):'')+' \u00b7 vence '+esc(I.venc)+'</div></td><td class="v">'+(I.valor==null?'Presumido':'R$ '+moeda(I.valor))+'</td></tr>'; });
+    h+='</table><div class="ns" style="margin-top:6px">'+esc(I0.desc||'')+'</div>';
+    if(tot) h+='<div class="nv" style="font-size:20px">Total: R$ '+moeda(r2(tot))+'</div>';
+    Object.keys(av).slice(0,4).forEach(function(a){ h+='<div class="na">\u26a0\ufe0f '+esc(a)+'</div>'; });
+    return h+'</div>';
+  }
+  /* guarda o calculo no documento do extrato para o cliente ver o mesmo valor */
+  var gravandoImp=false;
+  async function gravarImpostos(lista){
+    var d=db(); if(!d || gravandoImp || !ehAdmin()) return; gravandoImp=true;
+    try{ for(var i=0;i<lista.length;i++){ var o=lista[i]; var I=impostoDe(o, ctxAdmin(o.cliente)); if(!I) continue;
+        var J={regime:I.regime, anexo:I.anexo, anexoAuto:I.anexoAuto, valor:I.valor, aliq:Math.round(I.aliq*1e6)/1e6, base:I.base, fonte:I.fonte, rbt12:(I.rbt12!=null?I.rbt12:null), desc:I.desc, venc:I.venc, avisos:I.avisos};
+        var a=o.imposto||{}; if(a.valor===J.valor && a.base===J.base && a.anexo===J.anexo && a.aliq===J.aliq && a.regime===J.regime && JSON.stringify(a.avisos||[])===JSON.stringify(J.avisos)) continue;
+        J.calcEm=agora(); try{ await d.collection(COL).doc(o.id).set({imposto:J},{merge:true}); o.imposto=J; }catch(e){} } }
+    finally{ gravandoImp=false; }
   }
 
   /* ---------- painel: desenho ---------- */
@@ -624,14 +802,21 @@
     h+='<div class="x3-card"><div class="x3-hdr"><b>\ud83d\udcb0 Entradas e sa\u00eddas de '+ymLabel(cp)+' (calculado pelo extrato)</b>'+(faltam.length?'<button class="x3-bt vd" id="x3-lanctodos">\ud83d\udcc8 Lan\u00e7ar no faturamento os '+faltam.length+' m\u00eas(es) lidos que faltam</button>':'')+'</div><div class="x3-sm">Cliente com nota: o faturamento das notas nunca \u00e9 trocado; o extrato serve para conferir.</div>';
     if(!comR.length) h+='<div class="x3-sm" style="margin-top:8px">Nenhum extrato lido neste m\u00eas. PDF do PagBank, Ita\u00fa, Banco do Brasil e Nubank e OFX de qualquer banco s\u00e3o lidos sozinhos.</div>';
     else {
-      h+='<div class="x3-rol"><table class="x3-tb" style="margin-top:6px"><tr><th>Cliente</th><th>Fonte</th><th>Entradas</th><th>Sa\u00eddas</th><th>Retirada do s\u00f3cio</th><th>Receita</th><th>Despesa</th><th></th></tr>';
+      h+='<div class="x3-rol"><table class="x3-tb" style="margin-top:6px"><tr><th>Cliente</th><th>Fonte</th><th>Entradas</th><th>Sa\u00eddas</th><th>Retirada do s\u00f3cio</th><th>Receita</th><th>Despesa</th><th>\ud83d\udca1 Imposto</th><th></th></tr>';
       comR.forEach(function(o,ix){ var r=o.resumo, C=contas(o), F=fatDe(o);
         var acao = !r.v ? '<span class="x3-sm">resumo antigo</span>' : (F ? '<span class="x3-ch v">\u2714 lan\u00e7ado '+moeda(F.faturamento)+'</span>' : '<button class="x3-bt vd" data-x3fat="'+ix+'">Lan\u00e7ar no faturamento</button>');
-        h+='<tr><td>'+esc(o.cliente)+'</td><td>'+esc((r.fonte||'')+(r.banco?' '+r.banco:''))+'</td><td>'+moeda(r.entradas)+'</td><td>'+moeda(r.saidas)+'</td><td class="ret">'+(C?moeda(C.G.socio||0):'\u2014')+'</td><td class="rec">'+(C?moeda(C.receita):moeda(r.entradas))+'</td><td>'+(C?moeda(C.despesa):'\u2014')+'</td><td>'+acao+'</td></tr>'; });
+        h+='<tr><td>'+esc(o.cliente)+'</td><td>'+esc((r.fonte||'')+(r.banco?' '+r.banco:''))+'</td><td>'+moeda(r.entradas)+'</td><td>'+moeda(r.saidas)+'</td><td class="ret">'+(C?moeda(C.G.socio||0):'\u2014')+'</td><td class="rec">'+(C?moeda(C.receita):moeda(r.entradas))+'</td><td>'+(C?moeda(C.despesa):'\u2014')+'</td><td><span data-x3imp="'+ix+'" title="Ver o c\u00e1lculo e o anexo">'+neoChip(impostoDoc(o))+'</span></td><td>'+acao+'</td></tr>'; });
       h+='</table></div>';
     }
     h+='</div>';
+    if(comR.length){
+      var totI=0, nI=0, nLP=0; comR.forEach(function(o){ var I=impostoDoc(o); if(I && I.valor!=null){ totI+=I.valor; nI++; } else if(I) nLP++; });
+      var neo='<div class="x3-neon"><div class="nt">\ud83d\udca1 Imposto estimado de '+ymLabel(cp)+' pelos extratos</div><div class="nv">R$ '+moeda(r2(totI))+'</div><div class="ns">'+nI+' cliente(s) calculado(s)'+(nLP?' \u00b7 '+nLP+' no Lucro Presumido (apurar no Dom\u00ednio)':'')+' \u00b7 DAS vence <b>'+vencDAS(cp)+'</b> \u00b7 toque no valor de cada cliente para ver o c\u00e1lculo e acertar o anexo</div></div>';
+      h=h.replace('<div class="x3-card"><div class="x3-hdr"><b>\ud83d\udcb0 Entradas', neo+'<div class="x3-card"><div class="x3-hdr"><b>\ud83d\udcb0 Entradas');
+    }
     root.innerHTML=h;
+    try{ var paraGravar=ext.filter(function(o){ return o.resumo && o.resumo.v && o.competencia>=ymAdd(hoje,-12); }); setTimeout(function(){ gravarImpostos(paraGravar); }, 800); }catch(e){}
+    [].slice.call(root.querySelectorAll('[data-x3imp]')).forEach(function(b){ b.onclick=function(){ abrirImposto(comR[Number(b.getAttribute('data-x3imp'))]); }; });
 
     el('x3-ant').onclick=function(){ cpSel=ymAdd(cp,-1); render(true); };
     el('x3-prx').onclick=function(){ if(cp<hoje){ cpSel=ymAdd(cp,1); render(true); } };
@@ -662,8 +847,11 @@
     if(cliMsg && cliMsg.length) h+='<div class="x3-al v"><b>\u2705 Recebemos '+cliMsg.length+' m\u00eas(es):</b> '+cliMsg.map(ymLabel).join(', ')+'</div>';
     h+='<div id="x3-cres"></div>';
     var meus=ext.filter(function(o){ return mesmo(o.cliente, cliAtual()) && o.resumo && !o.semMovimento; }).sort(function(a,b){ return b.competencia.localeCompare(a.competencia); }).slice(0,6);
-    if(meus.length){ h+='<div class="x3-sm" style="margin-top:9px">Entradas e sa\u00eddas da conta</div>';
-      meus.forEach(function(o){ h+='<div class="x3-mr"><div><b>'+ymLabel(o.competencia)+'</b><div class="x3-sm">Entradas '+moeda(o.resumo.entradas)+' \u00b7 Sa\u00eddas '+moeda(o.resumo.saidas)+'</div></div>'+((o.arquivoUrl||o.arquivoData)?'<a class="x3-ch v" href="'+esc(o.arquivoUrl||o.arquivoData)+'" target="_blank" rel="noopener">\ud83d\udc41\ufe0f Ver</a>':'')+'</div>'; }); }
+    function impCli(o){ return o.imposto || (cliCtx ? impostoDe(o, cliCtx) : null); }
+    if(meus.length){
+      var I1=impCli(meus[0]); if(I1) h+=neonCard('\ud83d\udca1 Seu imposto de '+ymLabel(meus[0].competencia), I1, '<div class="ns" style="margin-top:6px;opacity:.75">Estimativa pelo seu extrato. A guia oficial (DAS) \u00e9 enviada pela APARAT no app.</div>');
+      h+='<div class="x3-sm" style="margin-top:9px">Entradas, sa\u00eddas e imposto de cada m\u00eas</div>';
+      meus.forEach(function(o){ var Ii=impCli(o); h+='<div class="x3-mr"><div><b>'+ymLabel(o.competencia)+'</b><div class="x3-sm">Entradas '+moeda(o.resumo.entradas)+' \u00b7 Sa\u00eddas '+moeda(o.resumo.saidas)+'</div>'+(Ii?'<div style="margin-top:4px">'+(Ii.valor==null?'<span class="x3-neo am">Imposto: escrit\u00f3rio apura</span>':'<span class="x3-neo'+(Ii.regime==='MEI'?' ci':'')+'">Imposto R$ '+moeda(Ii.valor)+'</span> <span class="x3-sm">vence '+esc(Ii.venc)+'</span>')+'</div>':'')+'</div>'+((o.arquivoUrl||o.arquivoData)?'<a class="x3-ch v" href="'+esc(o.arquivoUrl||o.arquivoData)+'" target="_blank" rel="noopener">\ud83d\udc41\ufe0f Ver</a>':'')+'</div>'; }); }
     box.innerHTML=h;
     var fi=el('x3-cfile'); el('x3-cbt').onclick=function(){ fi.click(); };
     fi.onchange=function(){ var f=fi.files&&fi.files[0]; if(f){ cliMsg=null; mostrarLeitura(cliAtual(), f, el('x3-cres'), 'cliente'); } };
@@ -678,11 +866,11 @@
         if(pg && pg.classList.contains('active')){ montar(); await carregar(false); render(false); }
       } else if(cliAtual()){
         var sec=el('sec-extratos');
-        if(sec && (!el('x3-cli') || cliVisto!==cliAtual())){ await carregar(true); cliVisto=cliAtual(); telaCli(false); }
+        if(sec && (!el('x3-cli') || cliVisto!==cliAtual())){ await carregar(true); try{ await carregarCtxCli(); }catch(e){} cliVisto=cliAtual(); telaCli(false); }
       }
     }catch(e){}
   }
   setInterval(tick, 1500);
   document.addEventListener('click', function(ev){ var t=ev.target && ev.target.closest ? ev.target.closest('#ap-nav-ext') : null; if(t){ tLoad=0; setTimeout(tick, 400); } }, true);
-  window.__EXT3__.app={render:render, carregar:carregar, salvar:salvar, lerArquivo:lerArquivo, planejar:planejar, estado:function(){ return {ext:ext, nomes:nomes, cpSel:cpSel}; }, telaCli:telaCli};
+  window.__EXT3__.app={render:render, carregar:carregar, salvar:salvar, lerArquivo:lerArquivo, planejar:planejar, estado:function(){ return {ext:ext, nomes:nomes, cpSel:cpSel}; }, telaCli:telaCli, imposto:{impostoDe:impostoDe, ctxAdmin:ctxAdmin, aliqSN:aliqSN, rbt12De:rbt12De, MEI_T:MEI_T, TAB_SN:TAB_SN}, versao:5};
 })();
