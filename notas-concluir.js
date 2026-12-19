@@ -59,9 +59,15 @@
   async function carregar(forcar){
     if(!forcar && tCache && (Date.now()-tCache)<20000) return cache;
     var d=db(), v=[];
-    if(d){
+    /* v6: o cliente so pode ler o que e dele. Pedir a colecao inteira e recusado pelas regras do
+       Firestore e a lista ficava vazia sem aviso ("Nenhuma nota emitida ainda"). O escritorio
+       continua lendo tudo; o cliente pede so os documentos com o nome da propria empresa. */
+    var souAdmin=ehAdmin(), meu=clienteAtual();
+    function col(nome){ var q=d.collection(nome); return souAdmin ? q : q.where('cliente','==',meu); }
+    function falhou(onde,e){ try{ console.warn('[notas-concluir] leitura de '+onde+' falhou: '+((e&&(e.code||e.message))||e)); }catch(_){ } }
+    if(d && (souAdmin || meu)){
       try{
-        var s=await d.collection('solicitacoes').get();
+        var s=await col('solicitacoes').get();
         s.forEach(function(x){
           var o=x.data()||{}; if(!ehPedidoNF(o) || o.arquivado===true) return;
           v.push({ fonte:'sol', id:x.id, cliente:o.cliente||'', valor:o.valor||'', tomador:o.tomador||'',
@@ -70,9 +76,9 @@
                    emitida:!!o.respostaArquivoData, concluida:concluidaSol(o),
                    quando:o.concluidoEm||o.respondidoEm||'', status:o.status||'Nova' });
         });
-      }catch(e){}
+      }catch(e){ falhou('solicitacoes',e); }
       try{
-        var n=await d.collection('notas').get();
+        var n=await col('notas').get();
         n.forEach(function(x){
           var o=x.data()||{}; if(o.arquivado===true) return;
           if(o.direcao==='entrada' || o.direcao==='honorario') return; /* sub-abas do nf-entrada.js */
@@ -84,12 +90,12 @@
                    emitida:true, concluida:/fechad|conclu|emitid/i.test(String(o.status||'')),
                    quando:o.emitidaEm||'', status:o.status||'Aberta' });
         });
-      }catch(e){}
+      }catch(e){ falhou('notas',e); }
       /* 3a fonte: o Daniel tambem lanca a NF pela aba Guias, com tipo "NF-e Emitida" e
          status "Emitida pelo Escritorio", com o PDF anexado e ja espelhado no Drive.
          Essas ja nascem emitidas e concluidas - so precisam ficar disponiveis para baixar. */
       try{
-        var o2=await d.collection('obrigacoes').get();
+        var o2=await col('obrigacoes').get();
         o2.forEach(function(x){
           var o=x.data()||{}; if(o.arquivado===true) return;
           if(!/nf-?e|nota\s*fiscal/i.test(String(o.tipo||'')) && !/emitid/i.test(String(o.status||''))) return;
@@ -99,7 +105,7 @@
                    arqData:o.arquivoData||o.arquivoUrl||'', driveUrl:o.driveUrl||'',
                    emitida:true, concluida:true, quando:'', status:o.status||'Emitida' });
         });
-      }catch(e){}
+      }catch(e){ falhou('obrigacoes',e); }
     }
     v.sort(function(a,b){ return (a.concluida?1:0)-(b.concluida?1:0); });
     cache=v; tCache=Date.now(); return cache;
@@ -107,12 +113,12 @@
   function trocaLocal(it, dados){ for(var k in dados) it[k]=dados[k]; }
 
   async function concluir(it){
-    var d=db(); if(!d){ aviso('Sem conexão com a nuvem.','warn'); return false; }
+    var d=db(); if(!d){ aviso('Sem conex\u00e3o com a nuvem.','warn'); return false; }
     if(it.fonte==='obr') return true; /* NF-e lancada na aba Guias ja nasce concluida */
     try{
       if(it.fonte==='sol'){
-        await d.collection('solicitacoes').doc(String(it.id)).update({status:'Concluída', concluidoEm:agoraBR()});
-        trocaLocal(it,{concluida:true, status:'Concluída', quando:agoraBR()});
+        await d.collection('solicitacoes').doc(String(it.id)).update({status:'Conclu\u00edda', concluidoEm:agoraBR()});
+        trocaLocal(it,{concluida:true, status:'Conclu\u00edda', quando:agoraBR()});
         try{ if(typeof carregarSolicitacoes==='function') carregarSolicitacoes(); }catch(e){}
       } else {
         await d.collection('notas').doc(String(it.id)).set({status:'Fechada', emitidaEm:agoraBR(), concluidoPor:ORIGEM},{merge:true});
@@ -120,7 +126,7 @@
         try{ if(typeof carregarNotas==='function') carregarNotas(); }catch(e){}
       }
       return true;
-    }catch(e){ aviso('Não consegui concluir: '+(e&&e.message?e.message:e),'warn'); return false; }
+    }catch(e){ aviso('N\u00e3o consegui concluir: '+(e&&e.message?e.message:e),'warn'); return false; }
   }
   async function reabrir(it){
     var d=db(); if(!d) return false;
@@ -136,16 +142,16 @@
         try{ if(typeof carregarNotas==='function') carregarNotas(); }catch(e){}
       }
       return true;
-    }catch(e){ aviso('Não consegui reabrir: '+(e&&e.message?e.message:e),'warn'); return false; }
+    }catch(e){ aviso('N\u00e3o consegui reabrir: '+(e&&e.message?e.message:e),'warn'); return false; }
   }
   async function baixar(it){
-    if(!it.arqData){ aviso('Esta nota não tem o arquivo anexado.','info'); return; }
+    if(!it.arqData){ aviso('Esta nota n\u00e3o tem o arquivo anexado.','info'); return; }
     try{
       var b=await (await fetch(it.arqData)).blob(), url=URL.createObjectURL(b);
       var a=document.createElement('a'); a.href=url; a.download=nomeSeguro(it.arqNome); a.style.display='none';
       document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); },4000);
       aviso('\u{2B07}\u{FE0F} Baixando '+nomeSeguro(it.arqNome),'info');
-    }catch(e){ try{ window.open(it.arqData,'_blank'); }catch(e2){ aviso('Não consegui abrir o arquivo.','warn'); } }
+    }catch(e){ try{ window.open(it.arqData,'_blank'); }catch(e2){ aviso('N\u00e3o consegui abrir o arquivo.','warn'); } }
   }
   function irParaSolicitacoes(){
     try{
@@ -196,31 +202,31 @@
     if(ass===assPainel) return; assPainel=ass;
 
     var h='<div class="nok-tit">\u{1F9FE} Notas emitidas pela APARAT '
-      +(abertas.length ? '<span class="nok-c lar">'+abertas.length+' em aberto</span>' : '<span class="nok-c ok">tudo concluído</span>')
-      +'<span style="font-size:11.5px;font-weight:400;color:var(--cinza)">vem dos pedidos de nota dos clientes · o cliente baixa a nota no app dele</span></div>';
-    if(!cache.length) h+='<div class="nok-v">Nenhum pedido de emissão de nota fiscal até agora.</div>';
+      +(abertas.length ? '<span class="nok-c lar">'+abertas.length+' em aberto</span>' : '<span class="nok-c ok">tudo conclu\u00eddo</span>')
+      +'<span style="font-size:11.5px;font-weight:400;color:var(--cinza)">vem dos pedidos de nota dos clientes \u00b7 o cliente baixa a nota no app dele</span></div>';
+    if(!cache.length) h+='<div class="nok-v">Nenhum pedido de emiss\u00e3o de nota fiscal at\u00e9 agora.</div>';
     cache.slice(0,60).forEach(function(n,i){
       var det=[]; if(n.cliente) det.push(esc(n.cliente));
       if(num(n.valor)) det.push(moeda(num(n.valor)));
       if(n.tomador) det.push('tomador: '+esc(n.tomador));
-      if(n.comp) det.push('competência '+esc(n.comp));
+      if(n.comp) det.push('compet\u00eancia '+esc(n.comp));
       if(n.pedidoEm) det.push('pedido em '+esc(curto(n.pedidoEm)));
-      if(n.concluida && n.quando) det.push('concluída em '+esc(curto(n.quando)));
-      var titulo = n.emitida ? ('Nota fiscal emitida'+(n.numero?(' nº '+esc(n.numero)):''))
-                             : 'Pedido de nota — ainda sem a nota anexada';
+      if(n.concluida && n.quando) det.push('conclu\u00edda em '+esc(curto(n.quando)));
+      var titulo = n.emitida ? ('Nota fiscal emitida'+(n.numero?(' n\u00ba '+esc(n.numero)):''))
+                             : 'Pedido de nota \u2014 ainda sem a nota anexada';
       h+='<div class="nok-l '+(n.concluida?'ok':'ab')+'"><div class="nok-i"><b>'+(n.concluida?'\u{2714} ':'')+titulo+'</b>'
-        +'<small>'+det.join(' · ')+'</small>'
+        +'<small>'+det.join(' \u00b7 ')+'</small>'
         +(n.arqNome?('<small style="font-size:11px">\u{1F4CE} '+esc(n.arqNome)+'</small>'):'')+'</div>'
         +(n.arqData?'<button class="nok-b" data-nok-dl="'+i+'">\u{2B07}\u{FE0F} Baixar</button>':'')
         +(!n.emitida ? '<button class="nok-b" data-nok-ir="'+i+'">\u{1F4E8} Responder e anexar</button><span class="nok-c lar">Sem nota</span>'
-          : (n.concluida ? '<button class="nok-b" data-nok-re="'+i+'">\u{21A9}\u{FE0F} Reabrir</button><span class="nok-c ok">Concluída</span>'
+          : (n.concluida ? '<button class="nok-b" data-nok-re="'+i+'">\u{21A9}\u{FE0F} Reabrir</button><span class="nok-c ok">Conclu\u00edda</span>'
                          : '<button class="nok-b ok" data-nok-ok="'+i+'">\u{2714} Concluir</button><span class="nok-c lar">A concluir</span>'))
         +'</div>';
     });
     box.innerHTML=h;
     [].forEach.call(box.querySelectorAll('[data-nok-ok]'),function(b){ b.onclick=async function(){
       if(b.disabled) return; b.disabled=true; b.textContent='Gravando...';
-      if(await concluir(cache[Number(b.getAttribute('data-nok-ok'))])) aviso('\u{2705} Nota concluída.','ok');
+      if(await concluir(cache[Number(b.getAttribute('data-nok-ok'))])) aviso('\u{2705} Nota conclu\u00edda.','ok');
       assPainel=''; painel();
     }; });
     [].forEach.call(box.querySelectorAll('[data-nok-re]'),function(b){ b.onclick=async function(){
@@ -249,18 +255,18 @@
       var i=cache.indexOf(n), det=[];
       if(num(n.valor)) det.push(moeda(num(n.valor)));
       if(n.tomador) det.push(esc(n.tomador));
-      if(n.comp) det.push('competência '+esc(n.comp));
+      if(n.comp) det.push('compet\u00eancia '+esc(n.comp));
       if(n.pedidoEm) det.push(esc(curto(n.pedidoEm)));
       h+='<div class="lcard"><div class="lcico lc-pu">\u{1F9FE}</div><div class="lcinfo"><strong>Nota fiscal</strong>'
-        +'<span>'+det.join(' · ')+'</span></div>'
+        +'<span>'+det.join(' \u00b7 ')+'</span></div>'
         +'<button class="nok-dl" data-nok-cdl="'+i+'">\u{2B07}\u{FE0F} Baixar</button></div>';
     });
-    h+='<div class="nok-sec">\u{1F4E4} Meus pedidos de emissão</div>';
+    h+='<div class="nok-sec">\u{1F4E4} Meus pedidos de emiss\u00e3o</div>';
     if(!peds.length) h+='<div style="color:var(--cinza);font-size:11.5px;padding:4px 0">Nenhum pedido aguardando.</div>';
     peds.forEach(function(n){
       h+='<div class="lcard"><div class="lcico lc-az">\u{1F4E4}</div><div class="lcinfo"><strong>'+esc(String(n.descricao||'Pedido de nota fiscal').slice(0,50))+'</strong>'
-        +'<span>'+(num(n.valor)?(moeda(num(n.valor))+' · '):'')+esc(curto(n.pedidoEm))+'</span></div>'
-        +'<span class="tag tn">'+esc(n.status||'Em análise')+'</span></div>';
+        +'<span>'+(num(n.valor)?(moeda(num(n.valor))+' \u00b7 '):'')+esc(curto(n.pedidoEm))+'</span></div>'
+        +'<span class="tag tn">'+esc(n.status||'Em an\u00e1lise')+'</span></div>';
     });
     alvo.innerHTML=h;
     [].forEach.call(alvo.querySelectorAll('[data-nok-cdl]'),function(b){ b.onclick=function(){ baixar(cache[Number(b.getAttribute('data-nok-cdl'))]); }; });
