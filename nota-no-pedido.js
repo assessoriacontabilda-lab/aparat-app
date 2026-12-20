@@ -20,6 +20,11 @@
    3) PAINEL: o botao "Responder ao cliente" do pedido abre uma janela com a mensagem E a opcao
       de anexar a nota. Com anexo, registra a nota pelo mesmo caminho do "Registrar Nota Fiscal"
       (Drive, faturamento e ficha continuam ligados), liga ao pedido e conclui como "Emitida".
+   v2 - UM CAMINHO SO (pedido do Daniel em 19/12/2026: tirar o que esta repetido):
+   4) CLIENTE: "Emitir nota fiscal" na aba Solicitacoes leva ao formulario "Pedir emissao de nota".
+   5) PAINEL: "NF-e Emitida" na aba Guias leva a Notas Fiscais > Honorarios APARAT
+      (a NFS-e dos honorarios passa a ser lancada so la). Guias antigas desse tipo continuam como estao.
+   6) Leitura do banco so quando a aba Notas abre (antes: a cada 30 s com ela aberta).
 
    COMO ACHA A NOTA DE UM PEDIDO
    a) ligacao gravada (pedido.notaId ou nota.pedidoId);
@@ -31,7 +36,7 @@
    ============================================================= */
 (function(){
   if(window.__APARAT_NOTAPED__) return;
-  window.__APARAT_NOTAPED__={versao:1};
+  window.__APARAT_NOTAPED__={versao:2};
 
   var COL='notas', ST_OK='Emitida';
   function el(id){ return document.getElementById(id); }
@@ -117,7 +122,7 @@
   var cacheCli=[], tCli=0, donoCli='', lendo=false;
   async function lerCliente(forcar){
     var cli=nomeCli(), d=db(); if(!cli || !d) return [];
-    if(!forcar && donoCli===cli && tCli && (Date.now()-tCli)<20000) return cacheCli;
+    if(!forcar && donoCli===cli && tCli && (Date.now()-tCli)<120000) return cacheCli;
     if(lendo) return cacheCli; lendo=true;
     try{
       var s=await d.collection(COL).where('cliente','==',cli).get(), v=[];
@@ -169,12 +174,15 @@
   }
 
   /* ================= PAINEL: liga pedido e nota ================= */
-  var tPainel=0, ligando=false;
+  var tPainel=0, ligando=false, abaAnt=false;
   async function painel(){
     var vp=el('view-painel'), pg=el('pp-notas');
     if(!vp || !vp.classList.contains('active') || !ehAdmin()) return;
-    if(!pg || !pg.classList.contains('active')) return;          /* so com a aba Notas Fiscais aberta */
-    if(ligando || (Date.now()-tPainel)<30000) return;
+    var ativa=!!pg && pg.classList.contains('active');
+    var abriu=ativa && !abaAnt; abaAnt=ativa;
+    if(!ativa) return;                                            /* so com a aba Notas Fiscais aberta */
+    if(ligando) return;
+    if(!abriu && (Date.now()-tPainel)<600000) return;             /* le ao abrir a aba; aberta, a cada 10 min */
     ligando=true; tPainel=Date.now();
     var d=db(), feitos=[];
     try{
@@ -308,6 +316,61 @@
     }catch(e){}
   }, true);
 
+  /* ================= UM CAMINHO SO (v2) ================= */
+  var NF_SOL='Emitir nota fiscal', NF_GUIA='NF-e Emitida';
+  function abrirFormNotaCliente(){
+    var t=[].slice.call(document.querySelectorAll('#view-cliente .ap-tile')).filter(function(e){ return e.getAttribute('data-k')==='nota'; })[0];
+    if(t) t.click();
+    setTimeout(function(){
+      var b=el('nf2-bt-pedir'); if(b && !b.classList.contains('on')) b.click();
+      var alvo=el('nf2-cli')||b; if(alvo && alvo.scrollIntoView) alvo.scrollIntoView({behavior:'smooth',block:'start'});
+    },500);
+  }
+  function irHonorariosAparat(){
+    try{ if(typeof pPage==='function') pPage('notas'); }catch(e){}
+    var n=0, t=setInterval(function(){
+      var b=document.querySelector('[data-nfe-m="hon"]'); n++;
+      if(b){ clearInterval(t); b.click(); try{ b.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){} }
+      else if(n>20) clearInterval(t);
+    },250);
+  }
+  function caminhoUnico(){
+    /* cliente: Solicitacoes > "Emitir nota fiscal" */
+    var ss=el('cli-sol-serv');
+    if(ss && !ss.__np){
+      ss.__np=1;
+      [].forEach.call(ss.options,function(o){ if(o.value===NF_SOL) o.textContent='\u{1F9FE} Emitir nota fiscal (abre o formul\u00e1rio de nota)'; });
+      ss.addEventListener('change',function(){
+        if(ss.value!==NF_SOL) return;
+        ss.value='';
+        aviso('\u{1F9FE} O pedido de nota agora \u00e9 feito no formul\u00e1rio de nota. Abrindo para voc\u00ea...','info');
+        abrirFormNotaCliente();
+      });
+    }
+    /* painel: Guias > tipo "NF-e Emitida" */
+    var ot=el('ob-tipo');
+    if(ot && !ot.__np){
+      ot.__np=1; var antes=ot.value;
+      [].forEach.call(ot.options,function(o){ if(o.value===NF_GUIA) o.textContent='NF-e Emitida \u2192 lan\u00e7ar em Notas Fiscais'; });
+      ot.addEventListener('focus',function(){ if(ot.value!==NF_GUIA) antes=ot.value; });
+      ot.addEventListener('change',function(){
+        if(ot.value!==NF_GUIA){ antes=ot.value; return; }
+        if(!ehAdmin()) return;
+        ot.value=(antes && antes!==NF_GUIA)?antes:(ot.options[0]?ot.options[0].value:'');
+        aviso('\u{1F9FE} A NFS-e dos honor\u00e1rios agora \u00e9 lan\u00e7ada em Notas Fiscais \u203a Honor\u00e1rios APARAT. Abrindo...','info');
+        irHonorariosAparat();
+      });
+    }
+  }
+  /* trava extra: se alguem chamar o envio da solicitacao com "Emitir nota fiscal", vai para o formulario */
+  document.addEventListener('click',function(ev){
+    try{
+      var b=ev.target && ev.target.closest ? ev.target.closest('#cli-sol-btn') : null; if(!b) return;
+      var ss=el('cli-sol-serv'); if(!ss || ss.value!==NF_SOL) return;
+      ev.preventDefault(); ev.stopImmediatePropagation(); ss.value=''; abrirFormNotaCliente();
+    }catch(e){}
+  },true);
+
   window.__APARAT_NOTAPED__.casar=casar;
-  setInterval(function(){ try{ cliente(); }catch(e){} try{ painel(); }catch(e){} }, 1500);
+  setInterval(function(){ try{ caminhoUnico(); }catch(e){} try{ cliente(); }catch(e){} try{ painel(); }catch(e){} }, 1500);
 })();

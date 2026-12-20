@@ -14,11 +14,12 @@
       Nota anexada e ainda nao concluida = laranja com o botao "Concluir" (era isso que nao dava para fazer).
       Concluida = verde, com "Baixar" e "Reabrir".
    2) APP DO CLIENTE: #cli-notas ganha dois blocos - "Emitidas pela APARAT" (as que tem o PDF anexado,
-      com botao Baixar de verdade, porque link target=_blank nao baixa no app instalado) e
-      "Meus pedidos de emissao".
+      com botao Baixar de verdade, porque link target=_blank nao baixa no app instalado).
+      v7 (19/12/2026): saiu "Meus pedidos de emissao" (repetido) e a leitura do banco so
+      acontece quando a tela de notas abre (antes: a cada ~36 s em qualquer aba).
    Nada e apagado e nenhuma colecao nova e criada. */
 ;(function(){
-  if(window.__APARAT_NOTAS_OK__) return; window.__APARAT_NOTAS_OK__=5;
+  if(window.__APARAT_NOTAS_OK__) return; window.__APARAT_NOTAS_OK__=7;
 
   var ORIGEM='Ficha do Cliente';
   var cache=[], tCache=0, ocupado=false, assPainel='', assCli='';
@@ -57,7 +58,7 @@
 
   /* --------- junta as duas fontes numa lista so --------- */
   async function carregar(forcar){
-    if(!forcar && tCache && (Date.now()-tCache)<20000) return cache;
+    if(!forcar && tCache && (Date.now()-tCache)<60000) return cache;
     var d=db(), v=[];
     /* v6: o cliente so pode ler o que e dele. Pedir a colecao inteira e recusado pelas regras do
        Firestore e a lista ficava vazia sem aviso ("Nenhuma nota emitida ainda"). O escritorio
@@ -244,8 +245,7 @@
     var nome=clienteAtual(); if(!nome) return;
     var minhas=cache.filter(function(n){ return String(n.cliente||'')===nome; });
     var emit=minhas.filter(function(n){ return n.emitida; });
-    var peds=minhas.filter(function(n){ return !n.emitida; });
-    var ass=nome+'|'+emit.map(function(n){return n.id;}).join(',')+'|'+peds.length;
+    var ass=nome+'|'+emit.map(function(n){return n.id;}).join(',');
     if(ass===assCli && alvo.getAttribute('data-nok')==='1') return;
     assCli=ass; alvo.setAttribute('data-nok','1');
 
@@ -261,29 +261,29 @@
         +'<span>'+det.join(' \u00b7 ')+'</span></div>'
         +'<button class="nok-dl" data-nok-cdl="'+i+'">\u{2B07}\u{FE0F} Baixar</button></div>';
     });
-    h+='<div class="nok-sec">\u{1F4E4} Meus pedidos de emiss\u00e3o</div>';
-    if(!peds.length) h+='<div style="color:var(--cinza);font-size:11.5px;padding:4px 0">Nenhum pedido aguardando.</div>';
-    peds.forEach(function(n){
-      h+='<div class="lcard"><div class="lcico lc-az">\u{1F4E4}</div><div class="lcinfo"><strong>'+esc(String(n.descricao||'Pedido de nota fiscal').slice(0,50))+'</strong>'
-        +'<span>'+(num(n.valor)?(moeda(num(n.valor))+' \u00b7 '):'')+esc(curto(n.pedidoEm))+'</span></div>'
-        +'<span class="tag tn">'+esc(n.status||'Em an\u00e1lise')+'</span></div>';
-    });
+    /* v7: a lista "Meus pedidos de emissao" saiu: repetia o "Meus pedidos de nota" do formulario,
+       que agora mostra o andamento E a nota pronta (nota-no-pedido.js). */
     alvo.innerHTML=h;
     [].forEach.call(alvo.querySelectorAll('[data-nok-cdl]'),function(b){ b.onclick=function(){ baixar(cache[Number(b.getAttribute('data-nok-cdl'))]); }; });
   }
 
   /* ================= relogio ================= */
-  var voltas=0;
+  var voltas=0, visAnt=false;
   async function tick(){
     if(ocupado) return; ocupado=true; voltas++;
     try{
       css();
-      var painelOn=noPainel(), clienteOn=noCliente();
-      if(painelOn || clienteOn){
-        if(voltas===1 || voltas%9===0) await carregar(false);
-        if(painelOn) painel();
-        if(clienteOn) cliente();
-      }
+      /* v7: antes relia 3 colecoes inteiras a cada ~36 s com qualquer aba do painel aberta.
+         Agora le so quando a tela de notas aparece e, com ela aberta, a cada 10 min. */
+      var pg=el('pp-notas'), cn=el('cli-notas');
+      var painelOn=noPainel() && !!pg && pg.classList.contains('active');
+      var clienteOn=noCliente() && !!cn && cn.offsetParent!==null;
+      var vis=painelOn || clienteOn;
+      if(vis && !visAnt) await carregar(false);
+      else if(vis && (Date.now()-tCache)>600000) await carregar(true);
+      visAnt=vis;
+      if(painelOn) painel();
+      if(clienteOn) cliente();
     }catch(e){}
     ocupado=false;
   }
