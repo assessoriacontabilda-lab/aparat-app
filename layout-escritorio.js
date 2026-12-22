@@ -87,6 +87,14 @@
       try { b.collection(c).onSnapshot(function(s){ var l = []; s.forEach(function(d){ l.push(d.data() || {}); }); dados[c] = l; pintar(); }, function(){ dados[c] = 'erro'; pintar(); }); } catch (e) { dados[c] = 'erro'; }
     });
   }
+  /* guias vencidas de verdade: nota fiscal e extrato nao sao guia */
+  function vencidas(){
+    if (!Array.isArray(dados.obrigacoes) || !Array.isArray(dados.clientes)) return null;
+    var at = {}, h = isoD(new Date());
+    dados.clientes.forEach(function(c){ if (c.nome && !/inativ|desativ|encerr|baix|cancel|suspens/i.test(c.status || '')) at[c.nome] = 1; });
+    return dados.obrigacoes.filter(function(x){ var d = iso(x.vencimento);
+      return at[x.cliente] && !x.ocultoApp && d && d < h && !/pago|conclu|entreg|cancel|substitu|arquiv/i.test(x.status || '') && !/nf-?s?-?e|nota fiscal|extrato/i.test(x.tipo || ''); }).length;
+  }
   function resumo(){
     var ok = Array.isArray(dados.honorarios) && Array.isArray(dados.obrigacoes) && Array.isArray(dados.clientes);
     if (!ok) return { txt: Object.keys(dados).some(function(c){ return dados[c] === 'erro'; }) ? 'Indispon\u00edvel' : 'Carregando' };
@@ -137,6 +145,7 @@
   function inicio(){
     var r = resumo(), ch = document.querySelectorAll('#hm-chips .hm-chip'), l = itens();
     var t = [].map.call(ch, function(c, i){ var b = c.querySelector('b'), n = b ? b.textContent : '', x = c.textContent.replace(n, '').trim().split(' \u00b7 '); if (!b) return '<p class="le-s" style="padding:12px 0">' + esc(c.textContent) + '</p>';
+      if (/guias?\s+vencida/i.test(x[0])) { var q = vencidas(); if (q === 0) return ''; if (q) { n = String(q); x[0] = q > 1 ? 'guias vencidas' : 'guia vencida'; } }
       return '<button type="button" data-chip="' + i + '"><em class="le-n ' + (c.classList.contains('r') ? 'r' : c.classList.contains('a') ? 'a' : '') + '" style="font-style:normal">' + esc(n) + '</em><span>' + esc(x[0].charAt(0).toUpperCase() + x[0].slice(1)) + (x[1] ? '<small>' + esc(x.slice(1).join(', ')) + '</small>' : '') + '</span>' + ic('seta', 's') + '</button>'; }).join('');
     var sub = $('hm-sub') ? $('hm-sub').textContent.replace(' \u00b7 ', ', ') : '';
     return '<div class="le-az"><p class="le-s">Em aberto at\u00e9 o fim do m\u00eas</p><div class="le-v"><button type="button" data-le="honorarios"><small>Honor\u00e1rios</small><b>' + (r.h || r.txt) + '</b></button><button type="button" data-le="guias"><small>Guias</small><b>' + (r.g || r.txt) + '</b></button></div></div>' +
