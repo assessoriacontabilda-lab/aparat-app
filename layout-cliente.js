@@ -265,5 +265,24 @@
     d.focus(); d.scrollIntoView({ block: 'center' });
   }, true);
 
-  setInterval(pintar, 700); pintar();
+  /* valor certo nos cartoes de pagamento (1.060 = mil e sessenta), achado pelo id do registro */
+  function valores(){
+    ['honorarios', 'obrigacoes'].forEach(function(c){
+      if (!Array.isArray(dados[c])) return;
+      dados[c].forEach(function(x){
+        var e = x.__id && document.querySelector('.ap-pgit[data-pgit="' + String(x.__id).replace(/["\\]/g, '') + '"] .val'), v = num(x.valor);
+        if (e && v > 0 && e.textContent !== rs(v)) e.textContent = rs(v);
+      });
+    });
+    try {   /* valor escrito no cartao do QR */
+      var it = window.__COBRA__ && __COBRA__.itens; it = (typeof it === 'function' ? it.call(__COBRA__) : it) || []; it = it[0];
+      var vl = document.querySelector('#ap-cobra .cx .vl'), r = it && Array.isArray(dados[it.colecao]) && dados[it.colecao].filter(function(x){ return x.__id === it.id; })[0], w = r ? num(r.valor) : 0;
+      if (vl && w > 0 && w !== it.valor && vl.textContent.trim() === rs(it.valor)) vl.textContent = rs(w);
+    } catch (e) {}
+    document.querySelectorAll('#cli-hon-lista .lcinfo>span').forEach(function(e){
+      var m = e.textContent.match(/^R\$\s*([\d.,]+)( \u00b7 .*)$/), v = m ? num(m[1]) : 0, t = v > 0 ? rs(v) + m[2] : '';
+      if (t && t !== e.textContent) e.textContent = t;
+    });
+  }
+  setInterval(function(){ pintar(); valores(); }, 700); pintar(); valores();
 })();
