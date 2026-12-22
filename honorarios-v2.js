@@ -30,10 +30,10 @@
   function p2(n){ return ('0'+n).slice(-2); }
   function hojeISO(){ var d=new Date(); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
   function dataBR(v){ var m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?(m[3]+'/'+m[2]+'/'+m[1]):String(v||''); }
-  function num(v){ if(typeof v==='number') return v; v=(''+(v==null?'':v)).replace(/[^0-9,.-]/g,''); if(v.indexOf(',')>-1) v=v.replace(/\./g,'').replace(',','.'); return parseFloat(v)||0; }
+  function num(v){ if(typeof v==='number') return v; v=(''+(v==null?'':v)).replace(/[^0-9,.-]/g,''); if(v.indexOf(',')>-1) v=v.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(v)) v=v.replace(/\./g,''); return parseFloat(v)||0; }
   function money(n){ return 'R$ '+(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
   function pago(h){ return /pago|quitad|baixad|recebid/i.test(String(h&&h.status||'')); }
-  function recebido(h){ var r=h.valorRecebido; return (r!=null && r!=='' && !isNaN(Number(r))) ? Number(r) : num(h.valor); }
+  function recebido(h){ var r=h.valorRecebido; return (r!=null && r!=='') ? num(r) : num(h.valor); }
   function dias(iso){ var m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return 0;
     var a=new Date(+m[1],+m[2]-1,+m[3]), h=new Date(); h=new Date(h.getFullYear(),h.getMonth(),h.getDate()); return Math.round((h-a)/86400000); }
   function sem(s){ s=String(s||''); try{ s=s.normalize('NFD').replace(/[̀-ͯ]/g,''); }catch(e){} return s.toLowerCase(); }
@@ -376,7 +376,7 @@
     if(!a.length) return h+'<div class="vazio">Nenhum honorário lançado para este cliente.</div></div>';
     h+='<table class="mini"><tr><th>Mês</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th></th></tr>';
     a.forEach(function(x){
-      var s = pago(x) ? '<span class="s-vd">Pago'+(x.valorRecebido!=null&&Number(x.valorRecebido)!==num(x.valor)?(' ('+money(recebido(x))+')'):'')+(x.pagoEm?(' em '+dataBR(x.pagoEm)):'')+'</span>'
+      var s = pago(x) ? '<span class="s-vd">Pago'+(x.valorRecebido!=null&&num(x.valorRecebido)!==num(x.valor)?(' ('+money(recebido(x))+')'):'')+(x.pagoEm?(' em '+dataBR(x.pagoEm)):'')+'</span>'
             : sus[x.id] ? '<span class="s-rx">⚠ duplicado?</span>'
             : String(x.vencimento||'')<hoje ? '<span class="s-vm">Em atraso</span>' : '<span class="s-lj">A vencer</span>';
       h+='<tr><td>'+esc(x.referencia||'')+'</td><td>'+money(num(x.valor))+'</td><td>'+dataBR(x.vencimento)+'</td><td>'+s+'</td>'
@@ -518,7 +518,7 @@
     if(venc<hojeISO()) venc=hojeISO();
     var m=modal('<h4>➕ Lançar honorário</h4><p>O cliente vê na hora no app, com o PIX pronto para pagar. O PDF do boleto é opcional.</p>'
       +'<label>Cliente</label><select id="hv2-lc"><option value="">— escolha —</option>'+nomes.map(function(n){ return '<option'+(n===o.cliente?' selected':'')+'>'+esc(n)+'</option>'; }).join('')+'</select>'
-      +'<div class="g2"><div><label>Mês de referência</label><input id="hv2-lm" type="month" value="'+mes+'"></div><div><label>Valor (R$)</label><input id="hv2-lv" inputmode="decimal" value="'+(o.valor?Number(o.valor).toFixed(2).replace('.',','):'')+'"></div></div>'
+      +'<div class="g2"><div><label>Mês de referência</label><input id="hv2-lm" type="month" value="'+mes+'"></div><div><label>Valor (R$)</label><input id="hv2-lv" inputmode="decimal" value="'+(o.valor?num(o.valor).toFixed(2).replace('.',','):'')+'"></div></div>'
       +'<label>Vencimento</label><input id="hv2-lvc" type="date" value="'+venc+'">'
       +'<label>Boleto em PDF (opcional)</label><input id="hv2-lf" type="file" accept=".pdf,image/*">'
       +'<div id="hv2-lal"></div>'
