@@ -33,7 +33,7 @@
   function ehAdmin(){ try{ var u=firebase.auth().currentUser; return !!u && typeof ADMIN_EMAIL!=='undefined' && String(u.email||'').toLowerCase()===String(ADMIN_EMAIL).toLowerCase(); }catch(e){ return false; } }
   function vendoComo(){ try{ return !!sessionStorage.getItem('apVerComo'); }catch(e){ return false; } }
   function p2(n){ return ('0'+n).slice(-2); }
-  function num(v){ if(typeof v==='number') return v; v=(''+(v==null?'':v)).replace(/[^0-9,.-]/g,''); if(v.indexOf(',')>-1) v=v.replace(/\./g,'').replace(',','.'); return parseFloat(v)||0; }
+  function num(v){ if(typeof v==='number') return v; v=(''+(v==null?'':v)).replace(/[^0-9,.-]/g,''); if(v.indexOf(',')>-1) v=v.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(v)) v=v.replace(/\./g,''); return parseFloat(v)||0; }
   function moeda(n){ return 'R$ '+(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
   function curto(n){ n=Number(n)||0; if(Math.abs(n)>=1e6) return (n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi'; if(Math.abs(n)>=1e3) return (n/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil'; return n.toLocaleString('pt-BR',{maximumFractionDigits:0}); }
   function pct(a,b){ return b ? (a/b*100) : 0; }
