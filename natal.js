@@ -1,13 +1,10 @@
-/* APARAT - TEMA DE NATAL (v2, 09/11/2026 - musica em loop) - liga sozinho de 01/11/2026 ate 06/01/2027
+/* APARAT - TEMA DE NATAL (v3, 23/12/2026 - musica excluida a pedido do Daniel) - liga sozinho de 01/11/2026 ate 06/01/2027
    - logo do app com gorro (imagens na tela; o icone instalado vem do manifest)
    - arvore de Natal no fundo da tela inicial (painel: Inicio/Dashboard; cliente: area do cliente),
      atras de tudo (z-index:-1, fundos do .pmain/#view-cliente ficam transparentes e a cor vai p/ o <html>)
    - neve leve por cima (pointer-events:none) - botao de neve liga/desliga (localStorage apNatalNeve)
    - faixa "Boas festas" na tela inicial (fecha no X, volta no dia seguinte)
    - assistente vira Papai Noel
-   - musica de Natal (caixinha de musica + guizos, gerada no aparelho) em LOOP enquanto a tela
-     inicial estiver aberta; para ao mudar de tela, ao minimizar o app ou no sino (apNatalSom=off).
-     Comeca depois do primeiro toque (regra dos navegadores)
    - nada grava no Firebase; nada aparece fora do periodo */
 ;(function(){
   if(window.__APARAT_NATAL__) return; window.__APARAT_NATAL__=1;
@@ -49,7 +46,7 @@
       +'body.ap-esc-claro #apnt-neve b,body.ap-tema-claro #apnt-neve b{color:#b9cdf2;text-shadow:0 0 1px rgba(40,70,140,.6)}'+'#apnt-neve b{position:absolute;top:-12px;color:#fff;text-shadow:0 0 2px rgba(60,90,160,.55);font-weight:400;animation:apntCai linear infinite}'
       +'@keyframes apntCai{to{transform:translate(30px,105vh)}}'
       +'.apnt-bt{position:fixed;left:14px;z-index:9999;width:38px;height:38px;border-radius:50%;border:1px solid #8866ff;background:#101038;color:#fff;font-size:16px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:0}'
-      +'#apnt-som{bottom:calc(150px + env(safe-area-inset-bottom,0px))}#apnt-nv{bottom:calc(196px + env(safe-area-inset-bottom,0px))}'
+      +'#apnt-nv{bottom:calc(150px + env(safe-area-inset-bottom,0px))}'
       +'.apnt-bt.off{opacity:.55}'
       +'.apnt-faixa{position:relative;margin:4px 0 14px;padding:12px 40px 12px 14px;border-radius:14px;background:linear-gradient(135deg,#b3122a,#e0313f);color:#fff;font-weight:800;font-size:14px;box-shadow:0 6px 16px rgba(180,20,40,.3)}'
       +'.apnt-faixa span{display:block;font-weight:400;font-size:12px;opacity:.95;margin-top:3px}'
@@ -118,7 +115,7 @@
     n=document.createElement('div'); n.id='apnt-neve';
     var q = window.innerWidth<700 ? 22 : 34;
     for(var i=0;i<q;i++){
-      var b=document.createElement('b'); b.textContent=Math.random()<.45?'❄':'•';
+      var b=document.createElement('b'); b.textContent=Math.random()<.45?'\u2744':'\u2022';
       b.style.left=(Math.random()*100)+'%'; b.style.fontSize=(7+Math.random()*9)+'px'; b.style.opacity=(.45+Math.random()*.45).toFixed(2);
       b.style.animationDuration=(8+Math.random()*9).toFixed(1)+'s'; b.style.animationDelay=(-Math.random()*16).toFixed(1)+'s';
       n.appendChild(b);
@@ -126,28 +123,24 @@
     document.body.appendChild(n);
   }
 
-  /* ---------- botoes (neve e som) ---------- */
+  /* ---------- botao da neve ---------- */
   function botoes(){
     var visivel = (noPainel()||noCliente()) && !travado();
-    var bn=el('apnt-nv'), bs=el('apnt-som');
+    var bn=el('apnt-nv');
     if(!bn){
-      bn=document.createElement('button'); bn.id='apnt-nv'; bn.className='apnt-bt'; bn.textContent='❄️';
+      bn=document.createElement('button'); bn.id='apnt-nv'; bn.className='apnt-bt'; bn.textContent='\u2744\ufe0f';
       bn.onclick=function(){ var off=ls('apNatalNeve')==='off'; lsSet('apNatalNeve', off?'on':'off'); neve(); botoes(); };
       document.body.appendChild(bn);
-      bs=document.createElement('button'); bs.id='apnt-som'; bs.className='apnt-bt';
-      bs.onclick=function(){ var off=ls('apNatalSom')==='off'; lsSet('apNatalSom', off?'on':'off'); botoes(); if(off){ prepara(); } else { parar(); } };
-      document.body.appendChild(bs);
     }
-    var nOff=ls('apNatalNeve')==='off', sOff=ls('apNatalSom')==='off';
+    var nOff=ls('apNatalNeve')==='off';
     bn.classList.toggle('off',nOff); bn.title=nOff?'Ligar a neve':'Desligar a neve';
-    bs.textContent=sOff?'\u{1F515}':'\u{1F514}'; bs.classList.toggle('off',sOff); bs.title=sOff?'Ligar o som de Natal':'Desligar o som de Natal';
-    bn.style.display=bs.style.display=visivel?'flex':'none';
+    bn.style.display=visivel?'flex':'none';
   }
 
   /* ---------- faixa Boas Festas ---------- */
   function faixa(){
     if(ls('apNatalFaixa')===hoje()) { var v=document.querySelectorAll('.apnt-faixa'); [].forEach.call(v,function(x){ x.remove(); }); return; }
-    var html='\u{1F384} Boas festas! <span>A APARAT deseja um Natal feliz e um 2027 de muitas conquistas.</span><button title="Fechar">✖</button>';
+    var html='\u{1F384} Boas festas! <span>A APARAT deseja um Natal feliz e um 2027 de muitas conquistas.</span><button title="Fechar">\u2716</button>';
     function liga(f){ f.querySelector('button').onclick=function(){ lsSet('apNatalFaixa',hoje()); faixa(); }; }
     if(noPainel()){
       var pi=el('pp-inicio'); if(pi && !pi.querySelector('.apnt-faixa')){
@@ -179,81 +172,14 @@
     if(!falou){ var m=el('sync-msg'); if(m){ falou=true; setTimeout(function(){ m.textContent='Ho ho ho! \u{1F385} Feliz Natal! Toque em mim se precisar de ajuda.'; },6000); } }
   }
 
-  /* ---------- musica de Natal (fica tocando em loop na tela inicial) ---------- */
-  var AC=null, bus=null, loopT=null;
-  function prepara(){
-    try{ if(!AC){ var C=window.AudioContext||window.webkitAudioContext; if(!C) return; AC=new C(); } if(AC.state==='suspended') AC.resume(); }catch(e){}
-    setTimeout(talvezTocar,60);
-  }
-  ['pointerdown','touchstart','keydown','click'].forEach(function(ev){ document.addEventListener(ev, prepara, {capture:true, passive:true}); });
-  function tocando(){ return !!bus; }
-  function volta(){ if(!bus) return; try{ apNatalTocar(AC,0.26,bus); }catch(e){} loopT=setTimeout(volta,7600); }
-  function tocar(){
-    if(bus || !AC) return;
-    try{ bus=AC.createGain(); bus.gain.value=1; bus.connect(AC.destination); }catch(e){ bus=null; return; }
-    volta();
-  }
-  function parar(){
-    if(!bus) return; clearTimeout(loopT); loopT=null;
-    var b=bus; bus=null;
-    try{ var t=AC.currentTime; b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value,t); b.gain.linearRampToValueAtTime(0.0001,t+0.5); }catch(e){}
-    setTimeout(function(){ try{ b.disconnect(); }catch(e){} },700);
-  }
-  function podeTocar(){ return ls('apNatalSom')!=='off' && !document.hidden && telaInicial() && !travado() && AC && AC.state==='running'; }
-  function talvezTocar(){ try{ if(podeTocar()) tocar(); else parar(); }catch(e){} }
-  document.addEventListener('visibilitychange', talvezTocar);
-/* som natalino suave: caixinha de musica + guizos, ~6 s, gerado no proprio aparelho (sem arquivo) */
-function apNatalTocar(ctx, vol, dest){
-  dest = dest || ctx.destination;
-  vol = vol==null ? 0.35 : vol;
-  var t0 = ctx.currentTime + 0.05;
-  var master = ctx.createGain(); master.gain.value = vol;
-  var rev = ctx.createConvolver();
-  var len = Math.floor(ctx.sampleRate*2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
-  for(var ch=0; ch<2; ch++){ var d=ir.getChannelData(ch); for(var i=0;i<len;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); } }
-  rev.buffer = ir;
-  var wet = ctx.createGain(); wet.gain.value = 0.45;
-  master.connect(dest); master.connect(rev); rev.connect(wet); wet.connect(dest);
-  function hz(n){ return 440*Math.pow(2,(n-69)/12); }
-  /* caixinha de musica: seno + harmonicos com decaimento */
-  function sino(n, t, dur, g){
-    [[1,1],[2,0.32],[3,0.12],[4.2,0.06]].forEach(function(h){
-      var o=ctx.createOscillator(), a=ctx.createGain();
-      o.type='sine'; o.frequency.value=hz(n)*h[0];
-      a.gain.setValueAtTime(0.0001,t); a.gain.exponentialRampToValueAtTime(g*h[1],t+0.008);
-      a.gain.exponentialRampToValueAtTime(0.0001,t+dur/(h[0]*0.8));
-      o.connect(a); a.connect(master); o.start(t); o.stop(t+dur+0.1);
-    });
-  }
-  /* guizo: ruido filtrado agudo, bem curtinho */
-  var nb = ctx.createBuffer(1, ctx.sampleRate*0.3, ctx.sampleRate), nd=nb.getChannelData(0);
-  for(var i=0;i<nd.length;i++) nd[i]=Math.random()*2-1;
-  function guizo(t, g){
-    var s=ctx.createBufferSource(); s.buffer=nb;
-    var f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=7000+Math.random()*2500; f.Q.value=6;
-    var a=ctx.createGain(); a.gain.setValueAtTime(0.0001,t); a.gain.exponentialRampToValueAtTime(g,t+0.005); a.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
-    s.connect(f); f.connect(a); a.connect(master); s.start(t); s.stop(t+0.3);
-  }
-  /* melodia original em do maior, bem calma */
-  var mel=[[76,0],[79,.36],[84,.72],[83,1.08],[79,1.44],[81,1.80],[79,2.16],[76,2.52],[74,2.88],[76,3.24],[79,3.60],[72,3.96]];
-  mel.forEach(function(m){ sino(m[0], t0+m[1], 2.4, 0.22); });
-  /* acorde final */
-  [60,64,67,72].forEach(function(n,i){ sino(n, t0+3.96+i*0.06, 3.2, 0.10); });
-  /* guizos de treno discretos no comeco e no fim */
-  for(var k=0;k<10;k++){ guizo(t0+k*0.09, 0.05*(1-k/12)); }
-  for(var k2=0;k2<8;k2++){ guizo(t0+3.9+k2*0.11, 0.04*(1-k2/10)); }
-  return 6.8;
-}
-
-
   /* ---------- relogio ---------- */
   function tick(){
     try{
       if(!ativo()){ return; }
-      css(); logos(); arvore(); neve(); botoes(); faixa(); papaiNoel(); talvezTocar();
+      css(); logos(); arvore(); neve(); botoes(); faixa(); papaiNoel();
     }catch(e){ try{ console.warn('[natal]', e); }catch(_){} }
   }
   [300,1200,3000].forEach(function(t){ setTimeout(tick,t); });
   setInterval(tick,1000);
-  window.__NATAL__={tick:tick, tocar:function(){ prepara(); }, parar:parar, tocando:tocando, ativo:ativo};
+  window.__NATAL__={tick:tick, ativo:ativo};
 })();
