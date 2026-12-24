@@ -74,7 +74,7 @@
           v.push({ fonte:'sol', id:x.id, cliente:o.cliente||'', valor:o.valor||'', tomador:o.tomador||'',
                    pedidoEm:o.data||o.criadoEm||'', descricao:o.mensagem||'', numero:'',
                    arqNome:o.respostaArquivoNome||'', arqData:o.respostaArquivoData||'',
-                   emitida:!!o.respostaArquivoData, concluida:concluidaSol(o),
+                   xmlData:o.nfXmlData||'', xmlNome:o.nfXmlNome||'', emitida:!!o.respostaArquivoData, concluida:concluidaSol(o),
                    quando:o.concluidoEm||o.respondidoEm||'', status:o.status||'Nova' });
         });
       }catch(e){ falhou('solicitacoes',e); }
@@ -88,7 +88,7 @@
                    pedidoEm:o.data||'', descricao:o.descricao||'', numero:o.numero||'',
                    arqNome:o.arquivoNome||o.arquivo||('nota_'+(o.numero||x.id)+'.pdf'),
                    arqData:o.arquivoData||o.arquivoUrl||'',
-                   emitida:true, concluida:/fechad|conclu|emitid/i.test(String(o.status||'')),
+                   xmlData:o.nfXmlData||'', xmlNome:o.nfXmlNome||'', emitida:true, concluida:/fechad|conclu|emitid/i.test(String(o.status||'')),
                    quando:o.emitidaEm||'', status:o.status||'Aberta' });
         });
       }catch(e){ falhou('notas',e); }
@@ -219,6 +219,7 @@
         +'<small>'+det.join(' \u00b7 ')+'</small>'
         +(n.arqNome?('<small style="font-size:11px">\u{1F4CE} '+esc(n.arqNome)+'</small>'):'')+'</div>'
         +(n.arqData?'<button class="nok-b" data-nok-dl="'+i+'">\u{2B07}\u{FE0F} Baixar</button>':'')
+        +(n.xmlData?'<button class="nok-b" data-nok-xml="'+i+'">XML</button>':'')
         +(!n.emitida ? '<button class="nok-b" data-nok-ir="'+i+'">\u{1F4E8} Responder e anexar</button><span class="nok-c lar">Sem nota</span>'
           : (n.concluida ? '<button class="nok-b" data-nok-re="'+i+'">\u{21A9}\u{FE0F} Reabrir</button><span class="nok-c ok">Conclu\u00edda</span>'
                          : '<button class="nok-b ok" data-nok-ok="'+i+'">\u{2714} Concluir</button><span class="nok-c lar">A concluir</span>'))
@@ -236,6 +237,7 @@
       assPainel=''; painel();
     }; });
     [].forEach.call(box.querySelectorAll('[data-nok-dl]'),function(b){ b.onclick=function(){ baixar(cache[Number(b.getAttribute('data-nok-dl'))]); }; });
+    [].forEach.call(box.querySelectorAll('[data-nok-xml]'),function(b){ b.onclick=function(){ var n=cache[Number(b.getAttribute('data-nok-xml'))]; baixar({arqData:n.xmlData, arqNome:n.xmlNome||'nota.xml'}); }; });
     [].forEach.call(box.querySelectorAll('[data-nok-ir]'),function(b){ b.onclick=function(){ irParaSolicitacoes(); }; });
   }
 
@@ -259,7 +261,7 @@
       if(n.pedidoEm) det.push(esc(curto(n.pedidoEm)));
       h+='<div class="lcard"><div class="lcico lc-pu">\u{1F9FE}</div><div class="lcinfo"><strong>Nota fiscal</strong>'
         +'<span>'+det.join(' \u00b7 ')+'</span></div>'
-        +'<button class="nok-dl" data-nok-cdl="'+i+'">\u{2B07}\u{FE0F} Baixar</button></div>';
+        +(window.notaEhXml&&notaEhXml(n.arqData,n.arqNome)?'<small>PDF a caminho</small>':'<button class="nok-dl" data-nok-cdl="'+i+'">\u{2B07}\u{FE0F} Baixar</button>')+'</div>';
     });
     /* v7: a lista "Meus pedidos de emissao" saiu: repetia o "Meus pedidos de nota" do formulario,
        que agora mostra o andamento E a nota pronta (nota-no-pedido.js). */
