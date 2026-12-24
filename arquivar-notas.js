@@ -325,7 +325,7 @@
         var i=v.indexOf(x), det=[]; if(num(x.valor)) det.push(moeda(num(x.valor))); if(x.tomador) det.push(esc(x.tomador));
         var dt=curto(x.quando||x.pedidoEm); if(dt) det.push(esc(dt));
         h+='<div class="lcard"><div class="lcico lc-pu">\u{1F9FE}</div><div class="lcinfo"><strong>Nota fiscal</strong><span>'+det.join(' · ')+'</span></div>'
-          +(x.arqData?'<button class="nok-dl" data-arq-cdl="'+i+'">\u{2B07}\u{FE0F} Baixar</button>':'')+'</div>';
+          +(x.arqData&&!(window.notaEhXml&&notaEhXml(x.arqData,x.arqNome))?'<button class="nok-dl" data-arq-cdl="'+i+'">\u{2B07}\u{FE0F} Baixar</button>':'')+'</div>';
       });
     });
     c.innerHTML=h;
